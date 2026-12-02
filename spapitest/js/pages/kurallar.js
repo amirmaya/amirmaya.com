@@ -3,8 +3,8 @@
   var h = root.DOM.h;
   function render(el, ctx) {
     var R = ctx.R, P = ctx.P;
-    el.appendChild(h('div.page-head', null, h('h1', null, 'Kurallar'),
-      h('p.sub', null, 'Ekrandaki her ₺ ve her “neden” aşağıdaki kurallardan birinden gelir. Kurallar sabittir, aynı veriyle her zaman aynı sonucu verir. AI rakam üretmez.')));
+    root.UI.pageHead(el, { title: 'Kurallar', what: 'Ekrandaki her ₺ ve her “neden” aşağıdaki kurallardan birinden gelir. Kurallar sabittir, aynı veriyle her zaman aynı sonucu verir. AI rakam üretmez.',
+      range: ctx.F.monthName(P.MONTH) + ' · son tam ay' });
 
     var honesty = h('div.card.honesty', null, h('div.card-title', null, 'Veri dürüstlüğü'),
       h('ul', null,
@@ -25,8 +25,8 @@
         h('td', null, c.kural.split(', ').map(function (id, i) { var base = id.replace(/….*/, ''); return [i ? ', ' : '', R.rule(base) ? h('a', { href: '#/kurallar#' + base }, id) : id]; })),
         h('td.faint', null, c.kaynak)));
     });
-    causal.appendChild(h('div.card', { style: 'padding:8px 16px' }, h('table.tbl', null,
-      h('thead', null, h('tr', null, h('th', null, 'Girdi'), h('th', null, 'Mekanizma'), h('th', null, 'Çıktı'), h('th', null, 'Kural'), h('th', null, 'Kaynak'))), tb)));
+    causal.appendChild(h('div.card', { style: 'padding:8px 16px' }, h('div.tbl-wrap', null, h('table.tbl', null,
+      h('thead', null, h('tr', null, h('th', null, 'Girdi'), h('th', null, 'Mekanizma'), h('th', null, 'Çıktı'), h('th', null, 'Kural'), h('th', null, 'Kaynak'))), tb))));
     el.appendChild(causal);
 
     R.MODULE_ORDER.forEach(function (mod) {

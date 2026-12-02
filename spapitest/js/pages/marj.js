@@ -8,8 +8,8 @@
     var defaults = model.list.filter(function (s) { return s.cogsSource === 'varsayılan'; }).length;
     var wSales = sum(sold, function (r) { return r.units * (r.um.customerPrice - r.um.kdv); });
     var wMargin = wSales ? sum(sold, function (r) { return r.units * r.um.margin; }) / wSales : 0;
-    U.head(el, 'Ürün marjı', 'Her ürün için bir satıştan elinde kalan: fiyattan KDV, Amazon komisyonu, FBA ücreti veya kendi kargon, ürün maliyeti, adet başı reklam, iade karşılığı ve stopaj düşülür. Hedefin altındaki ürüne ne yapman gerektiği yazar.',
-      h('button.btn', { type: 'button', onclick: function () { ctx.openInputs(); } }, 'Maliyetlerim'));
+    U.pageHead(el, { title: 'Ürün marjı', what: 'Her ürün için bir satıştan elinde kalan: fiyattan KDV, Amazon komisyonu, FBA ücreti veya kendi kargon, ürün maliyeti, adet başı reklam, iade karşılığı ve stopaj düşülür. Hedefin altındaki ürüne ne yapman gerektiği yazar.',
+      range: F.monthName(P.MONTH) + ' · son tam ay', ruleId: 'MRJ-02', right: h('button.btn', { type: 'button', onclick: function () { ctx.openInputs(); } }, 'Maliyetlerim') });
     var T = model.inputs.targetMargin, tc = { hedefte: 0, 'yakın': 0, zararda: 0 };
     rows.forEach(function (r) { tc[r.target.status]++; });
     var tNum = h('input', { type: 'number', id: 'marj-target', min: 0, max: 90, step: 1, value: Math.round(T * 100), 'aria-label': 'Hedef net kâr %' });

@@ -886,13 +886,15 @@
       model.list.forEach(function (s) {
         var landed = s.price * (1 - (s.deal ? s.deal.pct : 0));
         s.offers.competitors.forEach(function (c) {
-          var x = comp[c.sellerId] || (comp[c.sellerId] = { sellerId: c.sellerId, channel: chLabel(c), fba: c.fba, prime: c.prime, rating: c.rating,
-            feedbackCount: c.feedbackCount, overlap: 0, wins: 0, gapSum: 0, skus: [] });
+          var x = comp[c.sellerId] || (comp[c.sellerId] = { sellerId: c.sellerId, name: c.name === undefined ? null : c.name, profileUrl: c.profileUrl || null,
+            channel: chLabel(c), fba: c.fba, prime: c.prime, rating: c.rating, feedbackCount: c.feedbackCount, overlap: 0, wins: 0, gapSum: 0, skus: [] });
           x.overlap++; x.skus.push(s.sku);
           if (c.winner) { x.wins++; x.gapSum += c.price - landed; }
         });
       });
-      var competitors = Object.keys(comp).map(function (k) { var x = comp[k]; x.avgGap = x.wins ? x.gapSum / x.wins : null; x.ruleIds = ['BB-02']; return x; })
+      var competitors = Object.keys(comp).map(function (k) {
+        var x = comp[k]; x.avgGap = x.wins ? x.gapSum / x.wins : null; x.winRate = x.overlap ? x.wins / x.overlap : 0; x.shared = x.skus.slice(); x.ruleIds = ['BB-02', 'BB-07']; return x;
+      })
         .sort(function (a, b) { return b.overlap - a.overlap || b.wins - a.wins; });
       var losses = [];
       model.list.forEach(function (s) {
@@ -906,7 +908,7 @@
       return { weighted: weighted, lostCount: lostRows.length, recUnits: sum(lostRows, function (r) { return r.recUnits; }),
         recTL: sum(lostRows, function (r) { return r.recTL; }), recProfit: sum(lostRows, function (r) { return r.recProfit; }),
         rows: rows, competitors: competitors, losses: losses, wars: priceWars(model), pricingHealth: pricingHealth(model),
-        ruleIds: ['BB-01', 'BB-02', 'BB-03', 'BB-04', 'BB-05', 'BB-06'] };
+        ruleIds: ['BB-01', 'BB-02', 'BB-03', 'BB-04', 'BB-05', 'BB-06', 'BB-07'] };
     });
   }
   function bySkuAsin(model) { return cache(model, 'asinSku', function () { var o = {}; model.list.forEach(function (s) { o[s.asin] = s; }); return o; }); }
@@ -1249,6 +1251,235 @@
         spEffRoas: spEff, low: rows.filter(function (r) { return r.low; }), ruleIds: ['ADS-09'] };
     });
   }
+  // ------------------------------------------------------------ Varyasyon sağlığı (VAR-01…05) — Catalog Items relationships per parent
+  function variationModule(model) {
+    return cache(model, 'variationModule', function () {
+      var P = model.params, M = P.MONTH, parents = model.catalogParents || {}, fam = {};
+      Object.keys(parents).forEach(function (psku) {
+        var c = parents[psku], rel = (c.relationships[0] && c.relationships[0].relationships[0]) || {};
+        fam[psku] = { parentSku: psku, parentAsin: c.asin, name: c.attributes.item_name, brand: c.attributes.brand,
+          theme: rel.variationTheme ? rel.variationTheme.theme : null, children: [], detached: [], orphans: [], mismatches: [], otherParents: [] };
+      });
+      model.list.forEach(function (s) { var c = s.catalog; if (c && c.parentSku && fam[c.parentSku]) fam[c.parentSku].children.push(s); });
+      // same test as LST-03 (VAR-04): one model name = one family; a sized SKU without parent is an orphan of its model's family,
+      // children of the same model under a second parent are detached from the main (largest) parent
+      var byModel = {}, drop = {};
+      model.list.forEach(function (s) {
+        if (s.feeCategory === 'CANTA_AKSESUAR' || !SIZE_RE.test(s.title)) return;
+        var k = modelName(s.title); (byModel[k] = byModel[k] || []).push(s);
+      });
+      Object.keys(byModel).forEach(function (k) {
+        var kids = byModel[k], counts = {};
+        kids.forEach(function (s) { var p = s.catalog && s.catalog.parentSku; if (p && fam[p]) counts[p] = (counts[p] || 0) + 1; });
+        var ps = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); });
+        if (!ps.length) return;
+        var main = fam[ps[0]];
+        kids.forEach(function (s) {
+          var p = s.catalog && s.catalog.parentSku;
+          if (!p || !fam[p]) main.orphans.push(s);
+          else if (p !== ps[0]) { main.detached.push(s); drop[p] = true; if (main.otherParents.indexOf(p) < 0) main.otherParents.push(p); }
+        });
+      });
+      function check(f, s) {
+        var a = s.catalog ? s.catalog.attributes : {}, m = s.title.match(SIZE_RE), titleSize = m ? m[1] : null;
+        if (a.size_name && titleSize && a.size_name !== titleSize) f.mismatches.push({ sku: s.sku, field: 'size_name', expected: titleSize, got: a.size_name });
+        if (a.brand && f.brand && a.brand !== f.brand) f.mismatches.push({ sku: s.sku, field: 'brand', expected: f.brand, got: a.brand });
+        if (s.catalog && s.catalog.theme && f.theme && s.catalog.theme !== f.theme) f.mismatches.push({ sku: s.sku, field: 'variation_theme', expected: f.theme, got: s.catalog.theme });
+        if (a.item_name && modelName(a.item_name) !== f.name) f.mismatches.push({ sku: s.sku, field: 'item_name', expected: f.name, got: modelName(a.item_name) });
+      }
+      var families = Object.keys(fam).filter(function (k) { return !drop[k]; }).map(function (k) {
+        var f = fam[k], all = f.children.concat(f.detached, f.orphans);
+        all.forEach(function (s) { check(f, s); });
+        var kinds = [];
+        if (f.detached.length) kinds.push('split');
+        if (f.orphans.length) kinds.push('orphan');
+        if (!all.length) kinds.push('empty');
+        if (f.mismatches.length) kinds.push('mismatch');
+        var affected = {}, aff = [];
+        f.detached.concat(f.orphans).forEach(function (s) { affected[s.sku] = s; });
+        f.mismatches.forEach(function (x) { affected[x.sku] = model.skus[x.sku]; });
+        Object.keys(affected).forEach(function (sku) { aff.push(affected[sku]); });
+        var impact = sum(aff, function (s) { return s.months[M].units * s.price; });
+        var fix = '', th = f.theme || 'SIZE_NAME';
+        if (kinds[0] === 'split') fix = f.detached.map(function (s) { return s.sku; }).join(', ') + ' çocukları ' + f.otherParents.join(', ') + ' altında → bunları ' + f.parentSku + ' ebeveynine taşı (çocuk SKU’da parent_sku=' + f.parentSku + ', variation_theme=' + th + ')';
+        else if (kinds[0] === 'orphan') fix = f.orphans.map(function (s) { return s.sku; }).join(', ') + ' ebeveyne bağlı değil → çocuk SKU’da parent_sku=' + f.parentSku + ' ve variation_theme=' + th + ' gönder';
+        else if (kinds[0] === 'empty') fix = 'Ebeveyn ' + f.parentAsin + ' altında çocuk yok → çocukları bu ebeveyne bağla ya da ebeveyn listingini kapat';
+        else if (kinds[0] === 'mismatch') { var x = f.mismatches[0]; fix = x.sku + ': ' + x.field + ' “' + x.got + '” ebeveynle uyuşmuyor (beklenen “' + x.expected + '”) → özelliği düzelt' + (f.mismatches.length > 1 ? ' (+' + (f.mismatches.length - 1) + ' uyumsuzluk daha)' : ''); }
+        var ids = ['VAR-01'];
+        if (kinds.indexOf('split') >= 0) ids.push('VAR-04');
+        if (kinds.indexOf('orphan') >= 0 || kinds.indexOf('split') >= 0 || kinds.indexOf('empty') >= 0) ids.push('VAR-02');
+        if (kinds.indexOf('mismatch') >= 0) ids.push('VAR-03');
+        if (aff.length) ids.push('VAR-05');
+        return { parentSku: f.parentSku, parentAsin: f.parentAsin, name: f.name, brand: f.brand, theme: f.theme, otherParents: f.otherParents,
+          children: f.children, detached: f.detached, orphans: f.orphans, mismatches: f.mismatches, broken: kinds.length > 0, kinds: kinds, kind: kinds[0] || 'ok',
+          affected: aff.map(function (s) { return s.sku; }), units: sum(aff, function (s) { return s.months[M].units; }), impactTL: impact, fix: fix, ruleIds: ids };
+      });
+      families.sort(function (a, b) { return (b.broken - a.broken) || (b.impactTL - a.impactTL) || a.name.localeCompare(b.name); });
+      var broken = families.filter(function (f) { return f.broken; });
+      return { families: families, brokenCount: broken.length, total: families.length,
+        affectedCount: sum(broken, function (f) { return f.affected.length; }), impactTL: sum(broken, function (f) { return f.impactTL; }),
+        ruleIds: ['VAR-01', 'VAR-02', 'VAR-03', 'VAR-04', 'VAR-05'] };
+    });
+  }
+  function variationCsv(V) {
+    function q(x) { x = String(x === null || x === undefined ? '' : x); return /[",\n;]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; }
+    var lines = ['parent_sku,parent_asin,sku,status,field,expected,got,fix'];
+    V.families.filter(function (f) { return f.broken; }).forEach(function (f) {
+      f.detached.forEach(function (s) { lines.push([f.parentSku, f.parentAsin, s.sku, 'kopuk', 'parent_sku', f.parentSku, s.catalog.parentSku, f.fix].map(q).join(',')); });
+      f.orphans.forEach(function (s) { lines.push([f.parentSku, f.parentAsin, s.sku, 'yetim', 'parent_sku', f.parentSku, '', f.fix].map(q).join(',')); });
+      f.mismatches.forEach(function (x) { lines.push([f.parentSku, f.parentAsin, x.sku, 'uyumsuz', x.field, x.expected, x.got, f.fix].map(q).join(',')); });
+      if (f.kind === 'empty') lines.push([f.parentSku, f.parentAsin, '', 'çocuksuz ebeveyn', '', '', '', f.fix].map(q).join(','));
+    });
+    return lines.join('\n') + '\n';
+  }
+  // ------------------------------------------------------------ FBA stok izi (FBZ-01…05) — per-SKU timeline from ledger, adjustments, reimbursements, removals, inbound
+  var FBZ_ORDER = ['shipped', 'received', 'lost', 'damaged', 'found', 'disposed', 'reimbursed', 'removal', 'returned', 'pending'];
+  function fbaTraceModule(model) {
+    return cache(model, 'fbaTraceModule', function () {
+      var P = model.params, raw = model.raw, today = P.TODAY, ev = {}, lostQ = {}, foundQ = {}, matchedQ = {}, firstLost = {}, flagged = {}, lostOnly = 0;
+      function push(sku, e) { (ev[sku] = ev[sku] || []).push(e); }
+      var shippedStates = ['SHIPPED', 'IN_TRANSIT', 'DELIVERED', 'CHECKED_IN', 'RECEIVING', 'CLOSED'];
+      model.list.forEach(function (s) {
+        (s.adjustments || []).forEach(function (a) {
+          var code = String(a.reason || '').charAt(0), d = a['adjusted-date'].slice(0, 10), q = Math.abs(a.quantity);
+          var kind = code === 'M' ? 'lost' : (code === 'F' ? 'found' : (code === 'D' ? 'damaged' : (code === 'E' ? 'disposed' : 'adjust')));
+          push(s.sku, { date: d, kind: kind, qty: q, fc: a['fulfillment-center-id'], ref: a['transaction-item-id'], tl: kind === 'lost' || kind === 'damaged' ? q * s.cogs : null, reason: a['reason-text'] || code });
+          flagged[s.sku] = true;
+          if (kind === 'lost') lostOnly += q;
+          if (kind === 'lost' || kind === 'damaged') { lostQ[s.sku] = (lostQ[s.sku] || 0) + q; if (!firstLost[s.sku] || d < firstLost[s.sku]) firstLost[s.sku] = d; }
+          if (kind === 'found') foundQ[s.sku] = (foundQ[s.sku] || 0) + q;
+        });
+      });
+      raw.fba_reimbursements.rows.forEach(function (r) {
+        var d = r['approval-date'].slice(0, 10), s = model.skus[r.sku];
+        if (!s) return;
+        flagged[r.sku] = true;
+        // FBZ-03: a reimbursement pays for a lost / damaged event of the same SKU and reason family that happened ≤ REIMB_ELIGIBLE_DAYS before it
+        var fam = /^Lost/.test(r.reason) ? 'lost' : (/^Damaged/.test(r.reason) ? 'damaged' : null), matched = null;
+        (ev[r.sku] || []).forEach(function (e) { if (!matched && e.kind === fam && e.date <= d && daysBetween(e.date, d) <= P.REIMB_ELIGIBLE_DAYS) matched = e; });
+        if (matched) { matched.reimbursed = true; matchedQ[r.sku] = (matchedQ[r.sku] || 0) + r['quantity-reimbursed-total']; }
+        push(r.sku, { date: d, kind: 'reimbursed', qty: r['quantity-reimbursed-total'], tl: r['amount-total'], ref: r['reimbursement-id'], reason: r.reason, matched: !!matched });
+      });
+      raw.fba_removals.rows.forEach(function (r) {
+        if (!model.skus[r.sku]) return;
+        flagged[r.sku] = true;
+        var done = r['disposed-quantity'] + r['shipped-quantity'];
+        push(r.sku, { date: r['request-date'].slice(0, 10), kind: 'removal', qty: r['requested-quantity'], ref: r['order-id'], type: r['order-type'], status: r['order-status'], tl: r['removal-fee'] });
+        push(r.sku, { date: r['last-updated-date'].slice(0, 10), kind: 'returned', qty: done || r['in-process-quantity'], ref: r['order-id'], type: r['order-type'],
+          status: r['order-status'], pending: r['order-status'] !== 'Completed', inProcess: r['in-process-quantity'] });
+      });
+      var inboundGaps = [];
+      inboundRows(model).forEach(function (r) {
+        if (shippedStates.indexOf(r.status) < 0) return;
+        var counted = ['RECEIVING', 'CLOSED'].indexOf(r.status) >= 0;
+        r.items.forEach(function (it) {
+          if (!it.shipped) return;
+          push(it.sku, { date: r.created, kind: 'shipped', qty: it.shipped, fc: r.fc, ref: r.id });
+          if (counted) {
+            var gap = Math.max(0, it.shipped - it.received);
+            push(it.sku, { date: r.eta, kind: 'received', qty: it.received, fc: r.fc, ref: r.id, gap: gap, closed: r.status === 'CLOSED' });
+            if (gap > 0) flagged[it.sku] = true;
+          }
+        });
+        if (r.missing > 0) inboundGaps.push({ id: r.id, status: r.status, fc: r.fc, eta: r.eta, shipped: r.shipped, received: r.received, missing: r.missing, missingCogs: r.missingCogs,
+          items: r.items.filter(function (it) { return it.shipped > it.received; }).map(function (it) { return { sku: it.sku, s: model.skus[it.sku], shipped: it.shipped, received: it.received, missing: it.shipped - it.received }; }),
+          closed: r.status === 'CLOSED', text: r.status === 'CLOSED' ? r.missing + ' adet eksik kapatıldı: tazminat adayı' : r.missing + ' adet henüz sayılmadı (teslim alınıyor)', ruleIds: ['FBZ-05', 'STK-07'] });
+      });
+      var claims = [], waiting = [];
+      Object.keys(lostQ).forEach(function (sku) {
+        var s = model.skus[sku], open = lostQ[sku] - (foundQ[sku] || 0) - (matchedQ[sku] || 0);
+        if (open <= 0) return;
+        var days = daysBetween(firstLost[sku], today), row = { sku: sku, s: s, qty: open, lostDate: firstLost[sku], daysWaiting: days, tl: open * s.cogs,
+          fc: (ev[sku].filter(function (e) { return e.kind === 'lost' || e.kind === 'damaged'; })[0] || {}).fc, eligible: days >= P.REIMB_ELIGIBLE_DAYS, ruleIds: ['FBZ-04'] };
+        if (row.eligible) { claims.push(row); push(sku, { date: today, kind: 'pending', qty: open, tl: row.tl, days: days }); }
+        else { row.daysLeft = P.REIMB_ELIGIBLE_DAYS - days; waiting.push(row); push(sku, { date: today, kind: 'pending', qty: open, tl: row.tl, days: days, early: true, daysLeft: row.daysLeft }); }
+      });
+      var bySku = Object.keys(ev).filter(function (sku) { return flagged[sku]; }).map(function (sku) {
+        var t = ev[sku].slice().sort(function (a, b) { return a.date.localeCompare(b.date) || FBZ_ORDER.indexOf(a.kind) - FBZ_ORDER.indexOf(b.kind); });
+        var s = model.skus[sku], claim = claims.filter(function (c) { return c.sku === sku; })[0] || null;
+        return { sku: sku, s: s, timeline: t, claim: claim, last: t[t.length - 1], lostNet: (lostQ[sku] || 0) - (foundQ[sku] || 0), ruleIds: ['FBZ-01', 'FBZ-02', 'FBZ-03'] };
+      });
+      bySku.sort(function (a, b) { return ((b.claim ? 1 : 0) - (a.claim ? 1 : 0)) || b.last.date.localeCompare(a.last.date) || a.sku.localeCompare(b.sku); });
+      var lostUnits = lostOnly - sum(Object.keys(foundQ), function (k) { return foundQ[k]; });   // FBZ-02: kayıp = Lost − Found (hasar ayrı sayılır)
+      return { bySku: bySku, lostUnits: lostUnits, reimbursedTL: sum(raw.fba_reimbursements.rows, function (r) { return r['amount-total']; }),
+        pendingTL: sum(claims, function (c) { return c.tl; }), waitingTL: sum(waiting, function (c) { return c.tl; }),
+        inRemoval: sum(raw.fba_removals.rows, function (r) { return r['in-process-quantity']; }), claims: claims, waiting: waiting, inboundGaps: inboundGaps,
+        ruleIds: ['FBZ-01', 'FBZ-02', 'FBZ-03', 'FBZ-04', 'FBZ-05'] };
+    });
+  }
+  // ------------------------------------------------------------ Listeleme hataları (HAT-01…06) — listing attributes vs product type definition, title/image rules, duplicates
+  var HAT_FILTER_ATTRS = ['size', 'color', 'material', 'target_gender'];
+  var HAT_PROMO_RE = /(İNDİRİM|INDIRIM|FIRSAT|KAMPANYA|ÜCRETSİZ KARGO|UCRETSIZ KARGO|BEDAVA)/;
+  var HAT_SEV = { ERROR: 0, WARNING: 1, INFO: 2 };
+  function listingErrorsModule(model) {
+    return cache(model, 'listingErrorsModule', function () {
+      var P = model.params, M = P.MONTH, defs = model.ptDefs || {}, byBarcode = {}, dupOf = {}, duplicates = [];
+      model.list.forEach(function (s) {
+        var d = s.listingDetail, id = d && d.attributes.externally_assigned_product_identifier;
+        if (id && id.value) (byBarcode[id.value] = byBarcode[id.value] || []).push(s.sku);
+      });
+      Object.keys(byBarcode).sort().forEach(function (k) {
+        if (byBarcode[k].length < 2) return;
+        duplicates.push({ skus: byBarcode[k], ean: k, ruleIds: ['HAT-05'] });
+        byBarcode[k].forEach(function (sku) { dupOf[sku] = { ean: k, others: byBarcode[k].filter(function (x) { return x !== sku; }) }; });
+      });
+      var rows = [];
+      model.list.forEach(function (s) {
+        var d = s.listingDetail;
+        if (!d) return;
+        var a = d.attributes, gms = s.months[M].units * s.price, issues = [], sev = {};
+        d.issues.forEach(function (i) { (i.attributeNames || []).forEach(function (n) { sev[n] = i.severity; }); });
+        // HAT-02: listed product type maps to another fee category than the SKU's real one → commission difference on this month's sales
+        var listedDef = defs[d.productType], correctDef = defs[s.productType];
+        if (listedDef && correctDef && listedDef.feeCategory !== s.feeCategory) {
+          var cur = P.REFERRAL_RATE[listedDef.feeCategory], ok = P.REFERRAL_RATE[s.feeCategory], money = gms * (cur - ok);
+          issues.push({ kind: 'category', severity: 'ERROR', text: 'Ürün tipi ' + d.productType + ' (' + listedDef.browseNode.name + '); olması gereken ' + s.productType + ' (' + correctDef.browseNode.name + ')',
+            fix: 'Ürün tipini ' + s.productType + ' yap (putListingsItem productType=' + s.productType + ')',
+            money: 'yanlış kategori: komisyon ' + F.pct(ok, 0) + ' yerine ' + F.pct(cur, 0) + ' → ayda ' + F.tl(money) + ' fazla komisyon', moneyTL: money, ruleIds: ['HAT-02'] });
+        }
+        // HAT-03: required attributes of the correct product type (the type fix comes first when the type is wrong)
+        var req = correctDef ? correctDef.requiredAttributes : [];
+        var missing = req.filter(function (k) { return k !== 'main_product_image_locator' && (a[k] === null || a[k] === undefined || a[k] === ''); });
+        if (missing.length) {
+          var filt = missing.filter(function (k) { return HAT_FILTER_ATTRS.indexOf(k) >= 0; }), vis = filt.length ? gms * P.VISIBILITY_LOSS_SHARE : 0;
+          issues.push({ kind: 'attribute', severity: missing.some(function (k) { return sev[k] === 'ERROR'; }) ? 'ERROR' : 'WARNING', text: 'Eksik zorunlu özellik: ' + missing.join(', '),
+            fix: missing.join(', ') + ' değerini gir (putListingsItem attributes)', attributes: missing,
+            money: vis ? 'filtrede çıkmıyor → ayda ' + F.tl(vis) + ' görünürlük kaybı (varsayım)' : '', moneyTL: vis, ruleIds: ['HAT-03', 'HAT-06'] });
+        }
+        // HAT-04: main image + title rules
+        var imgIssue = d.issues.filter(function (i) { return (i.attributeNames || []).indexOf('main_product_image_locator') >= 0; })[0];
+        if (!a.main_product_image_locator || imgIssue) {
+          issues.push({ kind: 'image', severity: 'ERROR', text: !a.main_product_image_locator ? 'Ana görsel yok' : imgIssue.message, fix: 'Beyaz zeminli, yazısız ana görsel yükle (main_product_image_locator)',
+            money: s.listing.suppressed ? 'listing bastırılmış, stok bekliyor (Listing sayfası)' : '', moneyTL: 0, ruleIds: ['HAT-04'] });
+        }
+        var t = a.item_name || '', probs = [], letters = t.replace(/[^A-Za-zÇĞİÖŞÜçğıöşü]/g, '');
+        if (t.length > P.TITLE_MAX_LEN) probs.push(t.length + ' karakter (en fazla ' + P.TITLE_MAX_LEN + ')');
+        if (letters.length >= 10 && letters === letters.toLocaleUpperCase('tr')) probs.push('tamamı büyük harf');
+        if (HAT_PROMO_RE.test(t.toLocaleUpperCase('tr'))) probs.push('promosyon ifadesi');
+        if (probs.length) issues.push({ kind: 'title', severity: 'WARNING', text: 'Başlık: ' + probs.join(', '), fix: 'Başlığı marka + ürün + özellik biçiminde, normal yazımla ve ' + P.TITLE_MAX_LEN + ' karakterin altında yaz',
+          money: '', moneyTL: 0, ruleIds: ['HAT-04'] });
+        // HAT-05: duplicate listing by barcode
+        if (dupOf[s.sku]) issues.push({ kind: 'duplicate', severity: 'ERROR', text: 'Aynı barkod (' + dupOf[s.sku].ean + ') ' + dupOf[s.sku].others.join(', ') + ' ile ortak',
+          fix: 'Aynı ürünse ikinci listingi kapat, farklı ürünse doğru barkodu gir', money: 'yorumlar ve sıralama ikiye bölünür', moneyTL: 0, ruleIds: ['HAT-05'] });
+        if (!issues.length) return;
+        issues.sort(function (x, y) { return HAT_SEV[x.severity] - HAT_SEV[y.severity] || y.moneyTL - x.moneyTL; });
+        rows.push({ sku: s.sku, s: s, asin: s.asin, issues: issues, severity: issues[0].severity, moneyTL: sum(issues, function (i) { return i.moneyTL; }), gms: gms, ruleIds: ['HAT-01'] });
+      });
+      rows.sort(function (x, y) { return y.moneyTL - x.moneyTL || HAT_SEV[x.severity] - HAT_SEV[y.severity] || x.sku.localeCompare(y.sku); });
+      var byKind = {};
+      rows.forEach(function (r) { r.issues.forEach(function (i) { byKind[i.kind] = (byKind[i.kind] || 0) + 1; }); });
+      return { rows: rows, errorCount: rows.length, byKind: byKind, duplicates: duplicates,
+        commissionLossTL: sum(rows, function (r) { return sum(r.issues.filter(function (i) { return i.kind === 'category'; }), function (i) { return i.moneyTL; }); }),
+        visibilityLossTL: sum(rows, function (r) { return sum(r.issues.filter(function (i) { return i.kind === 'attribute'; }), function (i) { return i.moneyTL; }); }),
+        ruleIds: ['HAT-01', 'HAT-02', 'HAT-03', 'HAT-04', 'HAT-05', 'HAT-06'] };
+    });
+  }
+  function listingErrorsCsv(LE) {
+    function q(x) { x = String(x === null || x === undefined ? '' : x); return /[",\n;]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; }
+    var lines = ['sku,asin,kind,severity,issue,fix,money_tl'];
+    LE.rows.forEach(function (r) { r.issues.forEach(function (i) { lines.push([r.sku, r.asin, i.kind, i.severity, i.text, i.fix, Math.round(i.moneyTL)].map(q).join(',')); }); });
+    return lines.join('\n') + '\n';
+  }
   var E = { downtimeLabel: downtimeLabel, unitMargin: unitMargin, breakEvenPrice: breakEvenPrice, simulate: simulate, currentOpts: currentOpts, maxDealPrice: maxDealPrice,
     cWin: cWin, buyBoxAt: buyBoxAt, dealAt: dealAt, adsStats: adsStats, adsRows: adsRows, pnl: pnl, funnel: funnel, leaks: leaks,
     actions: actions, topActions: topActions, healthAlerts: healthAlerts, cover: cover, coverBand: coverBand, replenishQty: replenishQty,
@@ -1259,6 +1490,7 @@
     movements: movements, agingRows: agingRows, velocityRows: velocityRows, strandedRows: strandedRows, nonFbaStock: nonFbaStock,
     adsModule: adsModule, ADS_TEXT: ADS_TEXT, buyBoxModule: buyBoxModule, priceWars: priceWars, pricingHealth: pricingHealth,
     channelModule: channelModule, dealModule: dealModule, listingModule: listingModule, fixListCsv: fixListCsv,
-    returnsModule: returnsModule, healthModule: healthModule, targetPrice: targetPrice, targetCost: targetCost, targetStatus: targetStatus, targetRows: targetRows, easyPnl: easyPnl, sbModule: sbModule, actionMetric: actionMetric, actionLog: actionLog, UNF_KEYS: UNF_KEYS, RES_KEYS: RES_KEYS };
+    returnsModule: returnsModule, healthModule: healthModule, targetPrice: targetPrice, targetCost: targetCost, targetStatus: targetStatus, targetRows: targetRows, easyPnl: easyPnl, sbModule: sbModule, actionMetric: actionMetric, actionLog: actionLog, UNF_KEYS: UNF_KEYS, RES_KEYS: RES_KEYS,
+    variationModule: variationModule, variationCsv: variationCsv, fbaTraceModule: fbaTraceModule, listingErrorsModule: listingErrorsModule, listingErrorsCsv: listingErrorsCsv };
   if (typeof module === 'object' && module.exports) module.exports = E; else root.ENGINE = E;
 })(typeof self !== 'undefined' ? self : this);

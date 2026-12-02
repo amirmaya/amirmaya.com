@@ -1,4 +1,4 @@
-/* SVG-free, CSS-positioned charts: waterfall rows, meters, slider markers. */
+/* Charts: waterfall rows, meters, slider markers, sparkline, bars; v4 Healthboard primitives: ring, numeral. */
 (function (root) {
   var h = root.DOM.h;
   /* rows: [{label, value, kind:'base'|'minus'|'add'|'total', ruleId, tag}] ; scale = base value */
@@ -73,5 +73,43 @@
         h('div.v', null, r.text));
     }));
   }
-  root.CHART = { waterfall: waterfall, meter: meter, sliderMarkers: sliderMarkers, spark: spark, bars: bars };
+  /* Healthboard ring: round-capped arc over a 15 %-opacity track. progress 0..1 (null → grey track and "—").
+     opts: { size, stroke, color: 'pos'|'warn'|'neg'|'accent'|'grey', band: [lo, hi] (faint reference arc), center: node|string } */
+  function ring(progress, opts) {
+    opts = opts || {};
+    var size = opts.size || 120, stroke = opts.stroke || 10, r = (size - stroke) / 2, c = size / 2, circ = 2 * Math.PI * r;
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'ring'); svg.setAttribute('width', size); svg.setAttribute('height', size); svg.setAttribute('viewBox', '0 0 ' + size + ' ' + size);
+    svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', progress === null ? 'veri yok' : Math.round(Math.max(0, Math.min(1, progress)) * 100) + ' %');
+    function circle(cls) { var el = document.createElementNS(NS, 'circle'); el.setAttribute('class', cls); el.setAttribute('cx', c); el.setAttribute('cy', c); el.setAttribute('r', r); el.setAttribute('stroke-width', stroke); return el; }
+    svg.appendChild(circle('track'));
+    if (opts.band && progress !== null) {
+      var lo = Math.max(0, Math.min(1, opts.band[0])), hi = Math.max(lo, Math.min(1, opts.band[1]));
+      var band = circle('band'); band.setAttribute('stroke-width', Math.max(2, stroke / 3));
+      band.setAttribute('stroke-dasharray', ((hi - lo) * circ).toFixed(2) + ' ' + circ.toFixed(2));
+      band.setAttribute('stroke-dashoffset', (-lo * circ).toFixed(2));
+      band.setAttribute('transform', 'rotate(-90 ' + c + ' ' + c + ')');
+      svg.appendChild(band);
+    }
+    var arc = circle('arc ' + (progress === null ? 'grey' : (opts.color || 'accent')));
+    arc.setAttribute('transform', 'rotate(-90 ' + c + ' ' + c + ')');
+    arc.setAttribute('stroke-dasharray', circ.toFixed(2));
+    arc.setAttribute('stroke-dashoffset', circ.toFixed(2));
+    svg.appendChild(arc);
+    var p = progress === null ? 0 : Math.max(0, Math.min(1, progress));
+    var target = (circ * (1 - p)).toFixed(2);
+    if (typeof root.requestAnimationFrame === 'function') root.requestAnimationFrame(function () { root.requestAnimationFrame(function () { arc.setAttribute('stroke-dashoffset', target); }); });
+    else arc.setAttribute('stroke-dashoffset', target);
+    if (opts.center === undefined && progress === null) opts.center = '—';
+    if (opts.center === undefined || opts.center === null) return svg;
+    var wrap = h('div.ring-wrap', { style: 'width:' + size + 'px;height:' + size + 'px' }, svg,
+      h('div.ring-center', null, typeof opts.center === 'string' ? h('span.num-card', null, opts.center) : opts.center));
+    return wrap;
+  }
+  /* one numeral style: rounded bold tabular digits; size 44 → .num-hero, otherwise .num-card */
+  function numeral(value, unit, size) {
+    return h('span', { class: size >= 44 ? 'num-hero' : 'num-card' }, String(value), unit ? h('span.unit', null, unit) : null);
+  }
+  root.CHART = { waterfall: waterfall, meter: meter, sliderMarkers: sliderMarkers, spark: spark, bars: bars, ring: ring, numeral: numeral };
 })(typeof self !== 'undefined' ? self : this);

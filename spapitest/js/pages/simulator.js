@@ -9,8 +9,8 @@
   function render(el, ctx, route) {
     var F = ctx.F, E = ctx.E, P = ctx.P, model = ctx.model;
     var sku = route.query.sku && model.skus[route.query.sku] ? route.query.sku : defaultSku(ctx);
-    el.appendChild(h('div.page-head', null, h('h1', null, 'Fiyat simülatörü'),
-      h('p.sub', null, 'Fiyatı, deal indirimini, kuponu ve reklam bütçesini değiştir. Komisyon, birim marj, buy box, deal uygunluğu, haftalık adet ve aylık kâr anında yeniden hesaplanır.')));
+    root.UI.pageHead(el, { title: 'Fiyat simülatörü', what: 'Fiyatı, deal indirimini, kuponu ve reklam bütçesini değiştir. Komisyon, birim marj, buy box, deal uygunluğu, haftalık adet ve aylık kâr anında yeniden hesaplanır.',
+      range: F.date(P.TODAY) + ' · anlık', ruleId: 'SIM-01' });
 
     // ---------- SKU picker
     var pickCard = h('div.card'), body = h('div');

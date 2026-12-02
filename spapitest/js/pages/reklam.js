@@ -3,8 +3,8 @@
   var h = root.DOM.h, qm = root.DOM.qm, U = root.UI;
   function render(el, ctx) {
     var F = ctx.F, E = ctx.E, P = ctx.P, model = ctx.model, M = P.MONTH, A = E.adsModule(model);
-    U.head(el, 'Reklam', 'Reklam gösterim satın alır; tıklamayı satışa buy box, stok, Prime rozeti ve sayfa çevirir. Kutu rakipteyse, stok bitiyorsa veya listing bastırılmışsa harcanan para boşa gider.',
-      h('span.chip.ads', null, 'Ads API · ayrı yetki'));
+    U.pageHead(el, { title: 'Reklam', what: 'Reklam gösterim satın alır; tıklamayı satışa buy box, stok, Prime rozeti ve sayfa çevirir. Kutu rakipteyse, stok bitiyorsa veya listing bastırılmışsa harcanan para boşa gider.',
+      range: F.monthName(P.MONTH) + ' · son tam ay', ruleId: 'PNL-07', right: h('span.chip.ads', null, 'Ads API · ayrı yetki') });
     el.appendChild(U.kpis([
       { k: 'Sponsored Products', v: F.tl(A.spend), s: A.advertised + ' ürün · ' + F.monthOnly(M), rule: 'PNL-07' },
       { k: 'Reklam satışı', v: F.tl(A.sales), s: '7 günlük atıf', rule: 'ADS-08' },

@@ -23,6 +23,7 @@
     // stok
     COVER_RED: 14, COVER_AMBER_LOW: 30, COVER_GREEN_HIGH: 60, TARGET_COVER: 45, ADS_THROTTLE_COVER: 7,
     OOS_HORIZON: 14, RANK_RECOVERY_DAYS: 14, RANK_RECOVERY_SHARE: 0.5,
+    CORR_MIN_N: 14,                      // MET-07: minimum pairwise-complete daily changes for a Pearson r
     EXCESS_DAYS: 90,
     // buy box
     BB_LOST_THRESHOLD: 0.80,
@@ -66,7 +67,11 @@
     // pazaryeri karşılaştırma (Trendyol / Hepsiburada)
     PARITY_FLAG_PCT: 0.05,        // Amazon fiyatı en ucuz kendi kanalının bu kadar üstündeyse bayrak
     PARITY_EQUAL_TOL: 0.01,       // bu farkın altı 'aynı fiyat' sayılır
-    PLATFORM_VELOCITY_DAYS: 30    // platform hızı = son 30 günün satış satırı / 30
+    PLATFORM_VELOCITY_DAYS: 30,   // platform hızı = son 30 günün satış satırı / 30
+    // FEAT-005 — Varyasyon sağlığı, FBA stok izi, Listeleme hataları
+    REIMB_ELIGIBLE_DAYS: 60,      // varsayım: kayıp adet bu kadar gün sonra tazminat talebine açılır (Amazon’un bekleme penceresi)
+    VISIBILITY_LOSS_SHARE: 0.10,  // varsayım: filtre özelliği (beden, renk, malzeme, cinsiyet) eksik ürünün cirosunun bu payı görünürlük kaybı
+    TITLE_MAX_LEN: 200            // başlık en fazla bu kadar karakter (Amazon stil kuralı)
   };
   if (typeof module === 'object' && module.exports) module.exports = P; else root.PARAMS = P;
 })(typeof self !== 'undefined' ? self : this);

@@ -4,7 +4,8 @@
   var GROUP = { live: ['Canlı', 'pos'], upcoming: ['Yaklaşan', 'accent'], suppressed: ['Bastırılmış', 'neg'], other: ['Diğer', ''] };
   function render(el, ctx) {
     var F = ctx.F, E = ctx.E, P = ctx.P, model = ctx.model, D = E.dealModule(model);
-    U.head(el, 'Deal & kupon', 'Deal fiyatı referans fiyatın yeterince altında ve son 30 günün en düşük fiyatından düşük değilse deal bastırılır, rozet görünmez. Deal ve kupon trafiği ve dönüşümü artırır ama marjdan yer.');
+    U.pageHead(el, { title: 'Deal & kupon', what: 'Deal fiyatı referans fiyatın yeterince altında ve son 30 günün en düşük fiyatından düşük değilse deal bastırılır, rozet görünmez. Deal ve kupon trafiği ve dönüşümü artırır ama marjdan yer.',
+      range: F.monthName(P.MONTH) + ' · son tam ay', ruleId: 'DL-01' });
     el.appendChild(U.kpis([
       { k: 'Canlı deal', v: String(D.counts.live), s: D.counts.ending + ' tanesi ' + P.DEAL_ENDING_DAYS + ' gün içinde bitiyor', rule: 'DL-01', tone: D.counts.ending ? 'warn' : null },
       { k: 'Yaklaşan deal', v: String(D.counts.upcoming), s: 'hatasız planlanmış', rule: 'DL-01' },

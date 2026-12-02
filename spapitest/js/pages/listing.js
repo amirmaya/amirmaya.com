@@ -4,8 +4,8 @@
   var CAT = { MISSING_IMAGE: 'Eksik ana görsel', INVALID_IMAGE: 'Uygunsuz görsel', MISSING_ATTRIBUTE: 'Zorunlu özellik eksik', INVALID_PRICE: 'Fiyat hatası', PRODUCT: 'Ürün politikası', LISTING: 'Listing' };
   function render(el, ctx) {
     var F = ctx.F, E = ctx.E, P = ctx.P, model = ctx.model, L = E.listingModule(model);
-    U.head(el, 'Listing & varyasyon', 'Eksik görsel veya zorunlu özellik listingi bastırır: ürün aramada görünmez, stok depoda bekler. Bozuk varyasyonda müşteri bedeni seçemez, yorumlar bölünür.',
-      h('button.btn.primary', { type: 'button', id: 'fix-csv', onclick: function () { U.download('korayspor-listing-duzeltme.csv', E.fixListCsv(L, model)); } }, 'Düzeltme listesini indir (CSV)'));
+    U.pageHead(el, { title: 'Listing & varyasyon', what: 'Eksik görsel veya zorunlu özellik listingi bastırır: ürün aramada görünmez, stok depoda bekler. Bozuk varyasyonda müşteri bedeni seçemez, yorumlar bölünür.',
+      range: F.date(P.TODAY) + ' · anlık', ruleId: 'LST-01', right: h('button.btn.primary', { type: 'button', id: 'fix-csv', onclick: function () { U.download('korayspor-listing-duzeltme.csv', E.fixListCsv(L, model)); } }, 'Düzeltme listesini indir (CSV)') });
     el.appendChild(U.kpis([
       { k: 'Bastırılmış listing', v: L.suppressed.length + ' ürün', s: L.byCategory.length + ' farklı sorun', rule: 'LST-01', tone: L.suppressed.length ? 'neg' : null },
       { k: 'Bekleyen stok', v: F.tl(L.stuckTL), s: 'bastırılmış ürünlerin stoğu, bugünkü fiyatla', rule: 'LST-02' },
@@ -51,6 +51,7 @@
     ], L.notifications) : U.empty('Bildirim yok.', ''),
       h('p.note', null, 'Satılabilir listing: ' + L.status.buyable + ', satılamaz: ' + L.status.none + '. Bildirim abonesi olursan listing bastırıldığı an haber alırsın.')));
     el.appendChild(s4);
+    el.appendChild(h('p.note', null, 'Kategori, özellik ve çift listing hataları → ', h('a', { href: '#/hatalar' }, 'Listeleme hataları'), '; aile ağacı, kopuk ve uyumsuz bedenler → ', h('a', { href: '#/varyasyon' }, 'Varyasyon sağlığı'), '.'));
   }
   root.PAGES = root.PAGES || {};
   root.PAGES.listing = { render: render };

@@ -174,7 +174,13 @@
   function setMap(map, platform, sku, key) { map[platform] = map[platform] || {}; if (key) map[platform][sku] = key; else delete map[platform][sku]; return map; }
   function loadConn(storage) { if (!storage) return {}; try { return JSON.parse(storage.getItem(CONN_KEY) || '{}') || {}; } catch (e) { return {}; } }
   function saveConn(storage, conn) { if (storage) storage.setItem(CONN_KEY, JSON.stringify(conn)); }
+  /* one plain sentence for a match result: "109 / 120 ürün eşleşti (barkod 103, SKU 6[, elle k])" (no formatter: plain digits) */
+  function summaryText(m) {
+    if (!m) return 'eşleşme yok';
+    var how = m.byHow || { barcode: 0, sku: 0, manual: 0 };
+    return m.matched + ' / ' + m.total + ' ürün eşleşti (barkod ' + how.barcode + ', SKU ' + how.sku + (how.manual ? ', elle ' + how.manual : '') + ')';
+  }
   var X = { PLATFORMS: PLATFORMS, LABEL: LABEL, index: index, match: match, unit: unit, build: build, MAP_KEY: MAP_KEY, CONN_KEY: CONN_KEY,
-    loadMap: loadMap, saveMap: saveMap, setMap: setMap, loadConn: loadConn, saveConn: saveConn };
+    loadMap: loadMap, saveMap: saveMap, setMap: setMap, loadConn: loadConn, saveConn: saveConn, summaryText: summaryText };
   if (typeof module === 'object' && module.exports) module.exports = X; else root.MARKETPLACES = X;
 })(typeof self !== 'undefined' ? self : this);

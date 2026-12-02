@@ -23,7 +23,8 @@
     el.appendChild(c.nodeType ? c : document.createTextNode(String(c)));
   }
   function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
-  function qm(ruleId) { return h('a.qm', { href: '#/kurallar#' + ruleId, title: 'Kural ' + ruleId, 'aria-label': 'Kural ' + ruleId }, '?'); }
+  /* round "i" info button for a rule id; UI (page.js) loads after DOM but before any page renders, so resolve at call time */
+  function qm(ruleId) { return root.UI.info(ruleId); }
   function delta(value, text, invert) {
     var cls = 'delta';
     if (value > 0.0000001) cls += invert ? ' neg' : ' pos';

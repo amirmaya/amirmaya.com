@@ -15,8 +15,9 @@
     unmark: function (id) { STORE.save(STORE.load().filter(function (x) { return x.id !== id; })); }
   };
   function render(el, ctx) {
-    var F = ctx.F, E = ctx.E, model = ctx.model;
-    U.head(el, 'Aksiyon geçmişi', 'Uyguladığın aksiyonları işaretle: o anki metrik “önce” olarak kaydedilir, sonraki veri yenilemesinde “sonra” ile karşılaştırılır. Bu kayıt uygulama içidir, SP-API’den gelmez.');
+    var F = ctx.F, E = ctx.E, P = ctx.P, model = ctx.model;
+    U.pageHead(el, { title: 'Aksiyon geçmişi', what: 'Uyguladığın aksiyonları işaretle: o anki metrik “önce” olarak kaydedilir, sonraki veri yenilemesinde “sonra” ile karşılaştırılır. Bu kayıt uygulama içidir, SP-API’den gelmez.',
+      range: F.date(P.TODAY) + ' · anlık', ruleId: 'AKS-01' });
     var mine = STORE.load();
     var s1 = U.section('İşaretlediklerin', mine.length + ' aksiyon · bu tarayıcıda saklanır', qm('AKS-01'));
     var holder = h('div.card', { id: 'aks-mine' });

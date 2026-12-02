@@ -1,4 +1,5 @@
-/* First-open survey (3 questions: markalar, gönderim, pazaryerleri) and the "Modüller" panel. State in localStorage via PERSONAS. */
+/* The 3-question survey (markalar, gönderim, pazaryerleri) — drawn inline as Kurulum step 3 (surveyInto) or as a modal (survey, from the
+   Modüller panel) — and the "Modüller" panel. State in localStorage via PERSONAS. */
 (function (root) {
   var h = root.DOM.h, PS = root.PERSONAS, openEl = null;
   var Q1 = [
@@ -36,12 +37,13 @@
     if (stok) stok.label = stok.title = (state && !state.skipped && state.answers && state.answers.ship.indexOf('FBA') < 0) ? 'Stok' : 'Stok (FBA)';
     return on;
   }
-  function survey(onDone) {
-    close();
+  /* draws the 3 sub-steps into `box` (box gets id="survey"; same ids inside: #survey-step, .opt-card[data-opt], #survey-back, #survey-next,
+     #survey-done, #survey-skip). opts: { onDone(state), onBack() (inline only: a Geri on sub-step 1 that leaves the survey), inline } */
+  function surveyInto(box, opts) {
+    opts = opts || {};
     var ans = { brand: null, ship: [], markets: ['amazon'] }, step = 1;
-    var box = h('div.survey', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Kısa anket', id: 'survey' });
-    var back = h('div.backdrop.survey-backdrop');
-    function finish(state) { PS.save(storage(), state); close(); onDone(state); }
+    box.id = 'survey';
+    function finish(state) { PS.save(storage(), state); opts.onDone(state); }
     function skip() { finish({ answers: null, skipped: true, overrides: {}, date: root.PARAMS.TODAY }); }
     function card(o, selected, onClick, multi) {
       return h('button', { type: 'button', class: 'opt-card' + (selected ? ' selected' : '') + (o.fixed ? ' fixed' : ''), 'aria-pressed': selected ? 'true' : 'false', 'data-opt': o.id,
@@ -62,6 +64,8 @@
         box.appendChild(h('div.opt-grid', null, Q1.map(function (o) {
           return card(o, ans.brand === o.id, function () { ans.brand = o.id; step = 2; draw(); });
         })));
+        if (opts.onBack) box.appendChild(h('div.survey-foot', null, h('button.btn', { type: 'button', id: 'setup-back', onclick: opts.onBack }, 'Geri'), h('span.spacer'),
+          h('span.faint.small', null, 'bir marka seçince devam eder')));
       } else if (step === 2) {
         box.appendChild(h('h1', null, 'Nasıl gönderiyorsun?'));
         box.appendChild(h('p.muted', null, 'Birden fazla seçebilirsin.'));
@@ -79,12 +83,20 @@
           var sel = ans.markets.indexOf(o.id) >= 0;
           return card(o, sel, function () { if (sel) ans.markets = ans.markets.filter(function (x) { return x !== o.id; }); else ans.markets.push(o.id); draw(); }, true);
         })));
-        var done = h('button.btn.primary', { type: 'button', id: 'survey-done', onclick: finishAll }, 'Paneli aç');
+        var done = h('button.btn.primary', { type: 'button', id: 'survey-done', onclick: finishAll }, opts.inline ? 'Devam' : 'Paneli aç');
         box.appendChild(h('div.survey-foot', null, h('button.btn', { type: 'button', id: 'survey-back', onclick: function () { step = 2; draw(); } }, 'Geri'), h('span.spacer'),
           h('span.faint.small', null, ans.markets.length > 1 ? 'Pazaryeri karşılaştırma modülleri açılır' : 'Yalnızca Amazon: pazaryeri modülleri kapalı kalır'), done));
       }
     }
     draw();
+    return box;
+  }
+  /* modal wrapper (Modüller → "Anketi tekrar yap") */
+  function survey(onDone) {
+    close();
+    var box = h('div.survey', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Kısa anket' });
+    var back = h('div.backdrop.survey-backdrop');
+    surveyInto(box, { onDone: function (state) { close(); onDone(state); } });
     document.body.appendChild(back); document.body.appendChild(box);
     openEl = [back, box]; openEl.closable = false;
   }
@@ -96,7 +108,7 @@
       root.DOM.clear(body);
       var on = PS.enabledFor(state), base = PS.modulesFor(state.skipped ? null : state.answers);
       PS.CONFIG.groups.forEach(function (g) {
-        var ids = root.MODULES.list().map(function (r) { return r.id; }).filter(function (id) { return PS.CONFIG.modules[id] && PS.CONFIG.modules[id].group === g.id; });
+        var ids = root.MODULES.list().filter(function (r) { return !r.hidden; }).map(function (r) { return r.id; }).filter(function (id) { return PS.CONFIG.modules[id] && PS.CONFIG.modules[id].group === g.id; });
         if (!ids.length) return;
         body.appendChild(h('div.mod-group', { 'data-group': g.id }, h('div.mod-group-head', null, h('span.mod-group-t', null, g.label), h('span.faint.small', null, g.desc)),
           ids.map(function (id) {
@@ -126,5 +138,5 @@
     openEl = [back, drawer]; openEl.closable = true;
     document.addEventListener('keydown', onKey);
   }
-  root.ONBOARDING = { survey: survey, panel: panel, apply: apply, close: close, summary: summary, storage: storage };
+  root.ONBOARDING = { survey: survey, surveyInto: surveyInto, panel: panel, apply: apply, close: close, summary: summary, storage: storage };
 })(typeof self !== 'undefined' ? self : this);

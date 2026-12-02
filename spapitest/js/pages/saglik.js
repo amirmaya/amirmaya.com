@@ -5,7 +5,8 @@
   var COND = { LESS_THAN: '<', GREATER_THAN: '>', EQUALS: '=' };
   function render(el, ctx) {
     var F = ctx.F, E = ctx.E, P = ctx.P, model = ctx.model, M = P.MONTH, R = E.returnsModule(model), Hm = E.healthModule(model);
-    U.head(el, 'İade & hesap sağlığı', 'Çok iade edilen ürün sıralamada ve buy box’ta geriler. Geç gönderim, iptal ve takip numarası eksikliği buy box payını düşürür; uzun sürerse hesap riske girer.');
+    U.pageHead(el, { title: 'İade & hesap sağlığı', what: 'Çok iade edilen ürün sıralamada ve buy box’ta geriler. Geç gönderim, iptal ve takip numarası eksikliği buy box payını düşürür; uzun sürerse hesap riske girer.',
+      range: F.monthName(P.MONTH) + ' · son tam ay', ruleId: 'HL-01' });
     el.appendChild(U.kpis([
       { k: 'Hesap durumu', v: Hm.status === 'NORMAL' ? 'Normal' : Hm.status, s: 'hesap sağlığı puanı: ' + (Hm.ahr === 'GREAT' ? 'çok iyi' : (Hm.ahr || '—')), rule: 'HL-01', tone: Hm.status === 'NORMAL' ? 'pos' : 'neg' },
       { k: 'Eşik dışı metrik', v: String(Hm.bad.length), s: Hm.bad.map(function (b) { return b.name.toLowerCase(); }).join(', ') || 'hepsi hedefte', rule: 'HL-01', tone: Hm.bad.length ? 'neg' : 'pos' },

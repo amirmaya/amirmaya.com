@@ -7,8 +7,8 @@
     var F = ctx.F, E = ctx.E, P = ctx.P, model = ctx.model, T0m = P.PREV_MONTH;
     var ez = E.easyPnl(model, P.MONTH), ez0 = E.easyPnl(model, T0m), T = ez.totals;
     var mName = F.monthOnly(P.MONTH), pName = F.monthOnly(T0m), rec = E.settlementRecon(model);
-    U.head(el, 'Aylık P&L', F.monthName(P.MONTH) + '. Her ₺100’lük satıştan nereye ne gittiğini ve cebine ne kaldığını gösterir. Her satırdaki “?” ne olduğunu ve rakamın nereden geldiğini söyler.',
-      h('button.btn', { type: 'button', onclick: function () { ctx.openInputs(); } }, 'Maliyetlerim'));
+    U.pageHead(el, { title: 'Aylık P&L', what: 'Her ₺100’lük satıştan nereye ne gittiğini ve cebine ne kaldığını gösterir. Her satırdaki “i” ne olduğunu ve rakamın nereden geldiğini söyler.',
+      range: F.monthName(P.MONTH) + ' · son tam ay', ruleId: 'PNL-13', right: h('button.btn', { type: 'button', onclick: function () { ctx.openInputs(); } }, 'Maliyetlerim') });
     // ---------- 1. ₺100'lük satış
     var rows = ez.lines, wrap = h('div.ez', { id: 'pnl-100' }), run = 0;
     rows.forEach(function (l) {
@@ -32,7 +32,42 @@
       wrap,
       h('p.note', null, 'Satırların toplamı satışa eşit: ₺100 = cebine kalan + bütün kesintiler. ', qm('PNL-18'), ' Vergi oranları örnektir; kendi durumunu muhasebecinle kontrol et.'));
     var s1 = U.section('Bu ay ne kazandım?', 'satış → kesintiler → cebine kalan');
-    s1.appendChild(hero); el.appendChild(s1);
+    s1.appendChild(hero);
+    // satıştan net kâra (waterfall, every line a rule) + hesabına yatan — moved here from Özet
+    var L = E.pnl(model, P.MONTH).totals, wfRows = [
+      { label: 'Ürün satışı', value: L.sales, kind: 'base', ruleId: 'PNL-01' },
+      { label: 'İadeler', value: L.refunds, ruleId: 'PNL-02' },
+      { label: 'Kupon indirimi', value: L.promo, ruleId: 'PNL-08' },
+      { label: 'KDV', value: L.kdv, ruleId: 'PNL-12' },
+      { label: 'Amazon komisyonu', value: L.commission, ruleId: 'PNL-03' },
+      { label: 'FBA gönderim', value: L.fba, ruleId: 'PNL-04' },
+      { label: 'Kendi kargon', value: L.shipping, ruleId: 'PNL-09', tag: h('span.chip.manual', null, 'girdi') },
+      { label: 'Depolama + inbound', value: L.storage + L.inbound, ruleId: 'PNL-05' },
+      { label: 'Reklam', value: L.ads, ruleId: 'PNL-07', tag: h('span.chip.ads', null, 'Ads API') },
+      { label: 'Deal / kupon ücreti', value: L.dealCouponFees, ruleId: 'PNL-08' },
+      { label: 'Ürün maliyeti', value: L.cogs, ruleId: 'PNL-10', tag: h('span.chip.manual', null, 'girdi') },
+      { label: 'Stopaj', value: L.stopaj, ruleId: 'PNL-17' },
+      { label: 'Faturalardaki KDV (geri)', value: L.invoiceKdv, ruleId: 'PNL-16' }
+    ];
+    if (L.fixed) wfRows.push({ label: 'Sabit giderler', value: L.fixed, ruleId: 'PNL-13', tag: h('span.chip.manual', null, 'girdi') });
+    wfRows.push({ label: 'FBA tazminatı', value: L.reimb, ruleId: 'PNL-11' });
+    wfRows.push({ label: 'Net kâr', value: L.net, kind: 'total', ruleId: 'PNL-13' });
+    var wfCard = h('div.card', null,
+      h('div.row', { style: 'margin-bottom:12px' }, h('div.card-title', null, 'Satıştan net kâra', qm('PNL-13')), h('span.faint.small', null, 'yüzdeler ürün satışına göre')),
+      root.CHART.waterfall(wfRows, L.sales, function (v) { return F.tl(v); }, function (x) { return F.pct(Math.abs(x)); }));
+    var setRows = model.settlement.slice().sort(function (a, b) { return a.deposit < b.deposit ? 1 : -1; });
+    var novDep = setRows.filter(function (r) { return r.deposit.slice(0, 7) === P.MONTH; });
+    var setCard = h('div.card', null,
+      h('div.card-title', null, 'Hesabına yatan', qm('PNL-14')),
+      h('div.card-sub', null, 'Amazon’un iki haftada bir yaptığı ödemeler'),
+      h('div.kpi', { style: 'margin-top:20px' }, h('div.k', null, mName + '’da yatan'), h('div.v', null, F.tl(novDep.reduce(function (t, r) { return t + r.total; }, 0)))),
+      h('table.tbl', { style: 'margin-top:16px' }, h('tbody', null, setRows.map(function (r) {
+        return h('tr', null, h('td', null, h('div', null, F.dateShort(r.start) + ' – ' + F.dateShort(r.end)), h('div.faint.small', null, 'yatış ' + F.date(r.deposit))), h('td.r', null, F.tl(r.total)));
+      }))),
+      h('p.faint.small', { style: 'margin-top:12px' }, F.dateShort('2026-11-26') + ' – 30 Kas dönemi henüz yatmadı. Reklam faturası ödemeden düşülür; yatan tutar kâr değildir (ürün maliyeti ve kargo içinde değil).'),
+      h('div', { style: 'margin-top:8px' }, h('span.chip', null, 'Settlement raporu V2')));
+    s1.appendChild(h('div.grid', { style: 'grid-template-columns:minmax(0,1fr) 300px;align-items:start;margin-top:16px' }, wfCard, setCard));
+    el.appendChild(s1);
     // ---------- 2. aylık toplamlar, aynı sıra
     var s2 = U.section('Aylık toplamlar', mName + ' ve ' + pName + ', aynı sırayla');
     var by0 = {}; ez0.lines.forEach(function (l) { by0[l.key] = l.value; });

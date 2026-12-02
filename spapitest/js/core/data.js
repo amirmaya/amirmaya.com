@@ -67,10 +67,31 @@
     raw.fba_inventory_summaries.payload.inventorySummaries.forEach(function (r) { invBySku[r.sellerSku] = r; });
     raw.fba_inventory_planning.rows.forEach(function (r) { planBySku[r.sku] = r; });
     raw.fba_stranded.rows.forEach(function (r) { strandedBySku[r.sku] = r; });
+    var profileById = {};   // FEAT-003: public seller profile mock (seller_profiles.json) → store name per SellerId
+    (((raw.seller_profiles || {}).profiles) || []).forEach(function (p) { profileById[p.sellerId] = p; });
     // barcode (EAN/UPC) from the All Listings report: product-id when product-id-type is 4 (EAN) or 3 (UPC); ASIN-only rows have none
     var barcodeBySku = {};
     ((raw.merchant_listings_all || {}).rows || []).forEach(function (r) { if (r['product-id-type'] === '4' || r['product-id-type'] === '3') barcodeBySku[r['seller-sku']] = r['product-id']; });
 
+    // FEAT-005: catalog items by ASIN (+ parent ASIN → parent SKU), listing attributes by SKU, ledger detail / adjustments by SKU
+    var catByAsin = {}, catParents = {}, parentSkuByAsin = {}, laBySku = {}, ledgerBySku = {}, adjBySku = {}, ptDefs = {};
+    (((raw.catalog_items || {}).items) || []).forEach(function (it) {
+      catByAsin[it.asin] = it;
+      if (it._parentSku) { catParents[it._parentSku] = it; parentSkuByAsin[it.asin] = it._parentSku; }
+    });
+    (((raw.listings_attributes || {}).items) || []).forEach(function (it) { laBySku[it.sku] = it; });
+    (((raw.fba_ledger_detail || {}).rows) || []).forEach(function (r) { (ledgerBySku[r.MSKU] = ledgerBySku[r.MSKU] || []).push(r); });
+    (((raw.fba_inventory_adjustments || {}).rows) || []).forEach(function (r) { (adjBySku[r.sku] = adjBySku[r.sku] || []).push(r); });
+    (((raw.product_type_definitions || {}).definitions) || []).forEach(function (d) { ptDefs[d.productType] = d; });
+    function catalogOf(asin) {
+      var c = catByAsin[asin];
+      if (!c) return null;
+      var rel = (c.relationships[0] && c.relationships[0].relationships[0]) || null;
+      var img = c.images && c.images[0] && c.images[0].images.filter(function (i) { return i.variant === 'MAIN'; })[0];
+      return { attributes: c.attributes, relationships: rel, parentAsin: rel && rel.parentAsins ? rel.parentAsins[0] : null,
+        parentSku: rel && rel.parentAsins ? (parentSkuByAsin[rel.parentAsins[0]] || null) : null,
+        theme: rel && rel.variationTheme ? rel.variationTheme.theme : null, image: img ? img.link : null };
+    }
     // channel per SKU first (D5) — needed for finance aggregation
     var chan = {};
     raw.listings_items.items.forEach(function (it) {
@@ -199,7 +220,9 @@
       var cost = (typeof module === 'object' && module.exports ? require('./inputs.js') : root.INPUTS).costOf(inputs, sku, cat, price / (1 + k));
       var cogs = cost.total;
       var competitors = off ? off.Offers.filter(function (o) { return !o.MyOffer; }).map(function (o) {
-        return { sellerId: o.SellerId, price: o.ListingPrice.Amount + (o.Shipping ? o.Shipping.Amount : 0), fba: o.IsFulfilledByAmazon,
+        var prof = profileById[o.SellerId] || null;
+        return { sellerId: o.SellerId, name: prof ? prof.storeName : null, profileUrl: prof ? prof.profileUrl : null,
+          price: o.ListingPrice.Amount + (o.Shipping ? o.Shipping.Amount : 0), fba: o.IsFulfilledByAmazon,
           prime: !!(o.PrimeInformation && o.PrimeInformation.IsPrime), winner: o.IsBuyBoxWinner,
           rating: o.SellerFeedbackRating ? o.SellerFeedbackRating.SellerPositiveFeedbackRating : null,
           feedbackCount: o.SellerFeedbackRating ? o.SellerFeedbackRating.FeedbackCount : null };
@@ -244,7 +267,11 @@
         tax: { invoice: inputs.invoiceKdvRate, stopaj: inputs.stopajRate },
         shippingPerUnit: channel === 'FBA' ? 0 : inputs.shipping[channel],
         returnsByMonth: {},
-        fin: {}
+        fin: {},
+        catalog: catalogOf(asin),
+        listingDetail: laBySku[sku] ? { productType: laBySku[sku].productType, attributes: laBySku[sku].attributes, issues: laBySku[sku].issues || [] } : null,
+        ledger: ledgerBySku[sku] || [],
+        adjustments: adjBySku[sku] || []
       };
       months.forEach(function (mo) { sm.fin[mo] = fin[mo].bySku[sku] || null; sm.returnsByMonth[mo] = returnsBy[mo][sku] || { units: 0, sellable: 0, reasons: {} }; });
       skus[sku] = sm; list.push(sm);
@@ -252,6 +279,7 @@
     var families = {};
     list.forEach(function (s) { var k = s.parentSku || s.sku; (families[k] = families[k] || []).push(s.sku); });
     return { meta: meta, params: P, inputs: inputs, skus: skus, list: list, families: families, shipments: shipments, fin: fin,
+      catalogParents: catParents, ptDefs: ptDefs,
       settlement: raw.settlement_v2.rows.map(function (r) {
         return { id: r['settlement-id'], start: r['settlement-start-date'].slice(0, 10), end: r['settlement-end-date'].slice(0, 10),
           deposit: r['deposit-date'].slice(0, 10), total: parseTr(r['total-amount']) };

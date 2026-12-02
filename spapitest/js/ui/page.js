@@ -1,14 +1,28 @@
-/* Shared page pieces for the module pages: head, KPI grid, sections, SKU cell, band chip, tabs, CSV download, "show all". */
+/* Shared page pieces for the module pages: page head, info popover, KPI grid, sections, SKU cell, band chip, tabs, CSV download, "show all". */
 (function (root) {
-  var h = root.DOM.h, qm = root.DOM.qm;
-  function head(el, title, sub, extra) {
-    el.appendChild(h('div.page-head', null, h('div.row', null, h('h1', null, title), h('span.spacer'), extra || null), sub ? h('p.sub', null, sub) : null));
+  var h = root.DOM.h;
+  /* Page head pattern (every module page): h1 · date-range chip · info button for the page's first rule · optional right node; one-sentence `what` below. */
+  function pageHead(el, o) {
+    o = o || {};
+    el.appendChild(h('div.page-head', null,
+      h('div.row', null, h('h1', null, o.title), o.range ? h('span.range-chip', null, o.range) : null, o.ruleId ? info(o.ruleId) : null, h('span.spacer'), o.right || null),
+      o.what ? h('p.sub', null, o.what) : null));
+  }
+  /* Match-status chip for the pazaryeri pages: "Trendyol 109/120 · Hepsiburada 97/120 eşleşti" → Ayarlar → Bağlantılar; warn when anything is unmatched. */
+  function matchChip(mp) {
+    var L = root.MARKETPLACES.LABEL, any = false;
+    var parts = (mp.platforms || []).map(function (p) {
+      var m = mp.summary && mp.summary.matched ? mp.summary.matched[p] : null;
+      if (m && m.matched < m.total) any = true;
+      return L[p] + ' ' + (m ? m.matched + '/' + m.total : '—');
+    });
+    return h('a', { class: 'match-chip chip ' + (any ? 'warn' : 'pos'), href: '#/ayarlar?tab=baglantilar', title: 'Bağlantılar ve eşleştirme' }, parts.join(' · ') + ' eşleşti');
   }
   /* items: [{k, v, s, rule, tone:'pos'|'neg'|'warn', id, href}] */
   function kpis(items) {
     return h('div.kpis', null, items.map(function (it) {
-      var body = [h('div.k', null, it.tone ? h('span', { class: 'dot ' + it.tone }) : null, it.k, it.rule ? qm(it.rule) : null),
-        h('div.v', { id: it.id || null }, it.v), it.s ? h('div.s', null, it.s) : null];
+      var body = [h('div.card-cap.k', null, it.tone ? h('span', { class: 'dot ' + it.tone }) : null, it.k, it.rule ? info(it.rule) : null),
+        h('div.num-card.v', { id: it.id || null }, it.v), it.s ? h('div.s', null, it.s) : null];
       return h('div.card.kpi-card', null, h('div.kpi', null, body));
     }));
   }
@@ -60,28 +74,63 @@
     var a = h('a', { href: URL.createObjectURL(blob), download: name });
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 0);
   }
-  /* "?" popover: one sentence what it is + where the number comes from, and a link to the rule */
+  /* Round "i" info popover, built from the rule registry (RULES.rule(id)): plain sentence (opts.text or the rule's mechanism),
+     where the number comes from (örnek veri · sources), the threshold when any, and a link to the full rule. One open at a time,
+     Esc closes and refocuses the button, outside click closes. The box is appended to <body> with fixed coordinates taken from the
+     button (so overflow containers such as .tbl-wrap / .card.scrolls cannot clip it), flips left near the right edge, follows the
+     button on scroll/resize and closes when the button leaves the document or the route changes. DOM.qm delegates here. */
   var openPop = null;
-  function pop(text, ruleId) {
+  function info(ruleId, opts) {
+    opts = opts || {};
+    var rule = root.RULES && root.RULES.rule ? root.RULES.rule(ruleId) : null;
+    var title = rule ? rule.title : 'Kural ' + ruleId;
     var wrap = h('span.pop-wrap'), box = null;
-    var btn = h('button', { type: 'button', class: 'qm pop-btn', 'aria-expanded': 'false', 'aria-label': 'Bu nedir?' }, '?');
-    function hide() { if (box) { box.remove(); box = null; btn.setAttribute('aria-expanded', 'false'); if (openPop === hide) openPop = null; } }
-    btn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      if (box) { hide(); return; }
+    var btn = h('button', { type: 'button', class: 'info-btn pop-btn', 'aria-label': 'Bilgi: ' + title, 'aria-expanded': 'false', 'aria-haspopup': 'dialog' }, 'i');
+    function place() {
+      if (!box) return;
+      if (!document.body.contains(btn)) { hide(false); return; }
+      var r = btn.getBoundingClientRect(), vw = root.innerWidth, w = Math.min(320, vw - 32), left = r.left - 8;
+      if (r.right > vw - 300) left = r.right + 8 - w;
+      left = Math.max(8, Math.min(left, vw - w - 8));
+      box.setAttribute('style', 'top:' + Math.round(r.bottom + 6) + 'px;left:' + Math.round(left) + 'px;width:' + w + 'px');
+    }
+    function hide(refocus) {
+      if (!box) return;
+      box.remove(); box = null; btn.setAttribute('aria-expanded', 'false');
+      root.removeEventListener('scroll', place, true); root.removeEventListener('resize', place);
+      if (openPop === hide) openPop = null;
+      if (refocus) btn.focus();
+    }
+    function show() {
       if (openPop) openPop();
-      box = h('span.pop', { role: 'tooltip' }, text, ruleId ? h('a', { href: '#/kurallar#' + ruleId }, ' Kural ' + ruleId) : null);
-      wrap.appendChild(box); btn.setAttribute('aria-expanded', 'true'); openPop = hide;
-    });
+      var kids = [], sentence = opts.text || (rule ? rule.chain.mekanizma : null), P = root.PARAMS;
+      if (sentence) kids.push(h('div.pop-text', null, sentence));
+      if (rule) {
+        kids.push(h('div.pop-src', null, 'Nereden geliyor: örnek veri · ' + rule.sources.map(function (x) { return x.name; }).join(' · ')));
+        var th = null; try { th = rule.threshold(P); } catch (e) { th = null; }
+        if (th && th !== '—') kids.push(h('div.pop-src', null, 'Eşik: ' + th));
+      }
+      kids.push(h('div.pop-link', null, h('a', { href: '#/kurallar#' + ruleId }, 'Kuralın tamamı')));
+      box = h('div.pop', { role: 'dialog', 'aria-label': title }, kids);
+      box.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hide(true); } });
+      document.body.appendChild(box); place(); btn.setAttribute('aria-expanded', 'true'); openPop = hide;
+      var first = box.querySelector('a, button'); if (first) first.focus();   // portaled to body: move focus into the dialog so Tab reaches the link
+      root.addEventListener('scroll', place, true); root.addEventListener('resize', place);
+    }
+    btn.addEventListener('click', function (e) { e.stopPropagation(); if (box) hide(false); else show(); });
+    wrap.addEventListener('keydown', function (e) { if (e.key === 'Escape' && box) { e.preventDefault(); e.stopPropagation(); hide(true); } });
     wrap.appendChild(btn);
     return wrap;
   }
+  function pop(text, ruleId) { return info(ruleId, { text: text }); }
   document.addEventListener('click', function (e) { if (openPop && !(e.target.closest && e.target.closest('.pop'))) openPop(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && openPop) openPop(true); });
+  root.addEventListener('hashchange', function () { if (openPop) openPop(false); });
   var STATUS = { hedefte: ['Hedefte', 'pos'], 'yakın': ['Hedefe yakın', 'warn'], zararda: ['Zararda', 'neg'] };
   function targetChip(st) { var x = STATUS[st.status]; return h('span', { class: 'chip ' + x[1], 'data-target': st.status }, x[0]); }
   function empty(why, todo) { return h('div.empty', null, why + (todo ? ' ' + todo : '')); }
   function num(F, v, dec) { return h('span', null, F.num(v, dec)); }
   function tlCell(F, v, neg) { return h('span', { class: neg && v < -0.5 ? 'neg-text' : '' }, F.tl(v)); }
-  root.UI = { head: head, kpis: kpis, section: section, skuCell: skuCell, bandChip: bandChip, statusChip: statusChip, tabs: tabs, pills: pills,
+  root.UI = { pageHead: pageHead, matchChip: matchChip, info: info, kpis: kpis, section: section, skuCell: skuCell, bandChip: bandChip, statusChip: statusChip, tabs: tabs, pills: pills,
     limitedTable: limitedTable, table: table, pop: pop, targetChip: targetChip, STATUS: STATUS, download: download, empty: empty, num: num, tlCell: tlCell };
 })(typeof self !== 'undefined' ? self : this);

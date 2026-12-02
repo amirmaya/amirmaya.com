@@ -1,4 +1,5 @@
-/* Pazaryeri karşılaştırma — four pages: bağlantı (mock onboarding), stok, kârlılık, fiyat. Data from MARKETPLACES.build (PZR-* rules).
+/* Pazaryeri karşılaştırma — three pages (stok, kârlılık, fiyat) + the connection pieces (root.PAZAR: connCard, connWarning, statusRow,
+   unmatchedSection) used by Kurulum step 4 and Ayarlar → Bağlantılar; #/pazarbaglanti redirects there. Data from MARKETPLACES.build (PZR-* rules).
    Platform names are the seller's own store accounts; no live call is made. */
 (function (root) {
   var h = root.DOM.h, U = root.UI;
@@ -11,7 +12,7 @@
     var conn = root.MARKETPLACES.loadConn(sess()), missing = mp.platforms.filter(function (p) { return !conn[p]; });
     if (!missing.length) return null;
     return h('div.info', { style: 'margin-bottom:16px' }, h('span.dot'), h('span', null, 'Demo: ' + missing.map(L).join(' ve ') + ' bağlantısı kurulmadı; örnek veri yine görünür. '),
-      h('a', { href: '#/pazarbaglanti' }, 'Bağlantı ekranı'));
+      h('a', { href: '#/ayarlar?tab=baglantilar' }, 'Ayarlar → Bağlantılar'));
   }
   function platChip(p) { return h('span.chip.plat', { 'data-plat': p }, L(p)); }
   function stockCell(F, stock, v, cover, P) {
@@ -22,40 +23,25 @@
     if (!u) return h('span.faint', null, '—');
     return h('span', null, h('span', { class: u.margin < 0 ? 'neg-text' : '', style: 'font-weight:600' }, F.tl(u.margin)), h('div.faint.small', null, F.pct(u.marginPct)), h('div', { style: 'margin-top:2px' }, U.targetChip(u)));
   }
-  // ------------------------------------------------------------------ bağlantı
-  function renderConn(el, ctx) {
-    var F = ctx.F, MP = root.MARKETPLACES, mp = ctx.mp(), st = sess(), conn = MP.loadConn(st), map = ctx.mpMap();
-    U.head(el, 'Pazaryeri bağlantısı', 'Trendyol ve Hepsiburada mağazanı bağla; aynı ürünler barkodla, barkod yoksa ürün kodunla eşleşir. Bu bir demo: alanlar sahte, girdiğin hiçbir şey saklanmaz ve hiçbir yere gönderilmez.',
-      h('span.chip.warn', null, 'Demo · örnek veriler'));
-    el.appendChild(h('div.warnline', { style: 'margin:0 0 16px' }, h('span.dot.warn'), h('span', null, 'Bu anahtarlar hesabında yazma yetkisi de verir: fiyat ve stok değiştirebilir. Bu araç yalnızca okur, hiçbir şeyi değiştirmez.')));
-    var grid = h('div.grid.conn-grid');
-    function field(id, label, type, help) {
-      return h('div.field.conn-field', null, h('label', { htmlFor: id }, label, help ? h('small', null, help) : null), h('input', { type: type || 'text', id: id, autocomplete: 'off', placeholder: 'demo' }));
-    }
-    function status(p) {
-      var c = conn[p], m = mp.match[p];
-      if (!c) return h('div.conn-status', { id: 'conn-status-' + p }, h('span.chip', null, 'Bağlı değil'), h('span.faint.small', null, 'Alanları doldur ve Bağlan’a bas (demo).'));
-      return h('div.conn-status', { id: 'conn-status-' + p }, h('span.chip.pos', null, 'Bağlı (demo)'),
-        h('span', { id: 'conn-match-' + p, style: 'font-weight:600' }, F.num(m.matched) + ' / ' + F.num(m.total) + ' ürün eşleşti'), U.pop('Amazon’daki ' + F.num(m.total) + ' üründen kaçının ' + L(p) + ' mağazanda karşılığı bulundu. Önce barkod, sonra ürün kodu, sonra elle eşleştirme.', 'PZR-01'),
-        h('div.faint.small', null, 'barkodla ' + m.byHow.barcode + ', ürün koduyla ' + m.byHow.sku + ', elle ' + m.byHow.manual + ' · ' + L(p) + '’da ' + F.num(m.platformTotal) + ' ürün'));
-    }
-    function card(p, title, fields, idField) {
-      var box = h('div.card.conn-card', { id: 'conn-' + p });
-      box.appendChild(h('div.card-head', null, h('div', null, h('div.card-title', null, title, h('span.chip.small', null, 'demo')), h('div.card-sub', null, p === 'trendyol' ? 'Satıcı Paneli → Hesap Bilgilerim → Entegrasyon Bilgileri' : 'Hesabım → Bilgilerim → Entegrasyon → Entegratör bilgileri'))));
-      fields.forEach(function (f) { box.appendChild(f); });
-      var btn = h('button.btn.primary', { type: 'button', id: 'conn-btn-' + p, onclick: function () {
-        var idv = (document.getElementById(idField) || {}).value || '';
-        conn[p] = { id: idv.slice(0, 40), at: ctx.P.TODAY }; MP.saveConn(st, conn);
-        var old = box.querySelector('#conn-status-' + p); box.replaceChild(status(p), old);
-      } }, conn[p] ? 'Yeniden bağlan (demo)' : 'Bağlan (demo)');
-      box.appendChild(h('div.row', { style: 'margin-top:14px' }, btn, h('span.spacer'), h('span.faint.small', null, 'Anahtar saklanmaz; yalnızca “bağlı” durumu bu sekme kapanınca silinir.')));
-      box.appendChild(status(p));
-      return box;
-    }
-    if (mp.platforms.indexOf('trendyol') >= 0) grid.appendChild(card('trendyol', 'Trendyol', [field('ty-seller', 'Satıcı ID', 'text', 'sellerId'), field('ty-key', 'API Key', 'password'), field('ty-secret', 'API Secret', 'password')], 'ty-seller'));
-    if (mp.platforms.indexOf('hepsiburada') >= 0) {
-      var mode = 'key';
-      var hbBox = h('div');
+  // ------------------------------------------------------------------ bağlantı pieces (shared by Kurulum step 4 and Ayarlar → Bağlantılar)
+  function field(id, label, type, help) {
+    return h('div.field.conn-field', null, h('label', { htmlFor: id }, label, help ? h('small', null, help) : null), h('input', { type: type || 'text', id: id, autocomplete: 'off', placeholder: 'demo' }));
+  }
+  /* status line inside a connection card: "Bağlı değil" or "Bağlandı, N ürün" (N = products in the platform store) + "a / b ürün eşleşti" */
+  function connStatus(ctx, p, conn, mp) {
+    var F = ctx.F, c = conn[p], m = mp.match[p];
+    if (!c) return h('div.conn-status', { id: 'conn-status-' + p }, h('span.chip', null, 'Bağlı değil'), h('span.faint.small', null, 'Alanları doldur ve Bağlan’a bas (demo).'));
+    return h('div.conn-status', { id: 'conn-status-' + p }, h('span.chip.pos', null, 'Bağlandı, ' + F.num(m.platformTotal) + ' ürün'),
+      h('span', { id: 'conn-match-' + p, style: 'font-weight:600' }, F.num(m.matched) + ' / ' + F.num(m.total) + ' ürün eşleşti'), U.pop('Amazon’daki ' + F.num(m.total) + ' üründen kaçının ' + L(p) + ' mağazanda karşılığı bulundu. Önce barkod, sonra ürün kodu, sonra elle eşleştirme.', 'PZR-01'),
+      h('div.faint.small', null, 'barkodla ' + m.byHow.barcode + ', ürün koduyla ' + m.byHow.sku + ', elle ' + m.byHow.manual + ' · bağlandı ' + c.at));
+  }
+  /* one connection card (Trendyol: Satıcı ID / API Key / API Secret · Hepsiburada: Mağaza ID / Servis Anahtarı or kullanıcı-şifre). onChange(p) after Bağlan. */
+  function connCard(ctx, p, onChange) {
+    var MP = root.MARKETPLACES, mp = ctx.mp(), st = sess(), conn = MP.loadConn(st);
+    var fields, idField;
+    if (p === 'trendyol') { fields = [field('ty-seller', 'Satıcı ID', 'text', 'sellerId'), field('ty-key', 'API Key', 'password'), field('ty-secret', 'API Secret', 'password')]; idField = 'ty-seller'; }
+    else {
+      var mode = 'key', hbBox = h('div');
       function hbFields() {
         root.DOM.clear(hbBox);
         hbBox.appendChild(U.pills([{ id: 'key', label: 'Servis Anahtarı' }, { id: 'user', label: 'Kullanıcı adı / şifre' }], mode, function (id) { mode = id; hbFields(); }));
@@ -63,10 +49,39 @@
         else { hbBox.appendChild(field('hb-user', 'Kullanıcı adı', 'text')); hbBox.appendChild(field('hb-pass', 'Şifre', 'password')); }
       }
       hbFields();
-      grid.appendChild(card('hepsiburada', 'Hepsiburada', [field('hb-merchant', 'Mağaza ID', 'text', 'merchantId (GUID)'), hbBox], 'hb-merchant'));
+      fields = [field('hb-merchant', 'Mağaza ID', 'text', 'merchantId (GUID)'), hbBox]; idField = 'hb-merchant';
     }
-    el.appendChild(grid);
-    // unmatched + manual map
+    var box = h('div.card.conn-card', { id: 'conn-' + p });
+    box.appendChild(h('div.card-head', null, h('div', null, h('div.card-title', null, L(p), h('span.chip.small', null, 'demo')), h('div.card-sub', null, p === 'trendyol' ? 'Satıcı Paneli → Hesap Bilgilerim → Entegrasyon Bilgileri' : 'Hesabım → Bilgilerim → Entegrasyon → Entegratör bilgileri'))));
+    fields.forEach(function (f) { box.appendChild(f); });
+    var btn = h('button.btn.primary', { type: 'button', id: 'conn-btn-' + p, onclick: function () {
+      var idv = (document.getElementById(idField) || {}).value || '';
+      conn[p] = { id: idv.slice(0, 40), at: ctx.P.TODAY }; MP.saveConn(st, conn);
+      box.replaceChild(connStatus(ctx, p, conn, mp), box.querySelector('#conn-status-' + p));
+      btn.textContent = 'Yeniden bağlan (demo)';
+      if (onChange) onChange(p);
+    } }, conn[p] ? 'Yeniden bağlan (demo)' : 'Bağlan (demo)');
+    box.appendChild(h('div.row', { style: 'margin-top:14px' }, btn, h('span.spacer'), h('span.faint.small', null, 'Anahtar saklanmaz; yalnızca “bağlı” durumu bu sekme kapanınca silinir.')));
+    box.appendChild(connStatus(ctx, p, conn, mp));
+    return box;
+  }
+  /* the warning every connection screen carries */
+  function connWarning() {
+    return h('div.warnline', { style: 'margin:0 0 16px' }, h('span.dot.warn'), h('span', null, 'Bu anahtarlar hesabında yazma yetkisi de verir: fiyat ve stok değiştirebilir. Bu araç yalnızca okur, hiçbir şeyi değiştirmez.'));
+  }
+  /* status table row for Ayarlar → Bağlantılar: [platform, chip, son senkron, eşleşme] */
+  function statusRow(ctx, p) {
+    var MP = root.MARKETPLACES;
+    if (p === 'amazon') {
+      var st = root.SETUP ? root.SETUP.load(root.localStorage) : null, a = st && st.amazon;
+      return { p: 'amazon', label: 'Amazon', on: !!(a && a.connected), at: a && a.connected ? a.at : '—', text: a && a.connected ? ctx.F.num(a.products || ctx.model.list.length) + ' ürün' : 'Kurulum → Amazon bağla' };
+    }
+    var conn = MP.loadConn(sess()), c = conn[p], m = ctx.mp().match[p];
+    return { p: p, label: L(p), on: !!c, at: c ? c.at : '—', text: m ? MP.summaryText(m) : 'bu platform için örnek veri yok' };
+  }
+  /* unmatched Amazon products per platform + manual map (select[data-map-sku] + [data-map-btn]) */
+  function unmatchedSection(ctx) {
+    var F = ctx.F, MP = root.MARKETPLACES, mp = ctx.mp(), map = ctx.mpMap();
     var s2 = U.section('Eşleşmeyen ürünler', 'barkod ve ürün kodu tutmayanlar', U.pop('Barkodu ve ürün kodu hiçbir platform ürününe uymayan Amazon ürünleri. Sağdaki listeden doğru ürünü seçip Eşleştir’e basarsan karşılaştırmalara girer.', 'PZR-01'));
     mp.platforms.forEach(function (p) {
       var m = mp.match[p];
@@ -90,13 +105,16 @@
       if (m.unmatchedPlatform.length) card2.appendChild(h('p.note', null, L(p) + '’da olup Amazon’da olmayan: ' + m.unmatchedPlatform.slice(0, 8).map(function (r) { return r.title; }).join(' · ') + (m.unmatchedPlatform.length > 8 ? ' …' : '')));
       s2.appendChild(card2);
     });
-    el.appendChild(s2);
-    el.appendChild(h('p.note', null, 'Eşleştirme kuralı: önce barkod (Amazon All Listings raporundaki product-id, Trendyol barcode, Hepsiburada katalog barcode), sonra ürün kodu (seller-sku = stockCode = merchantSku), sonra elle. Elle eşleştirme tarayıcında saklanır. ', root.DOM.qm('PZR-01')));
+    s2.appendChild(h('p.note', null, 'Eşleştirme kuralı: önce barkod (Amazon All Listings raporundaki product-id, Trendyol barcode, Hepsiburada katalog barcode), sonra ürün kodu (seller-sku = stockCode = merchantSku), sonra elle. Elle eşleştirme tarayıcında saklanır. ', root.DOM.qm('PZR-01')));
+    return s2;
   }
+  /* the old #/pazarbaglanti route now lives in Ayarlar */
+  function renderConn(el, ctx) { ctx.go('#/ayarlar?tab=baglantilar'); }
   // ------------------------------------------------------------------ stok
   function renderStok(el, ctx) {
     var F = ctx.F, P = ctx.P, mp = ctx.mp(), rows = mp.rows;
-    U.head(el, 'Pazaryeri stok karşılaştırma', 'Aynı ürünün Amazon, ' + mp.platforms.map(L).join(' ve ') + ' stoğu yan yana. Bir kanalda bitmiş, diğerinde bekliyorsa söyler; üç depoyu toplayıp kaç gün yeteceğini hesaplar.');
+    U.pageHead(el, { title: 'Pazaryeri stok karşılaştırma', what: 'Aynı ürünün Amazon, ' + mp.platforms.map(L).join(' ve ') + ' stoğu yan yana. Bir kanalda bitmiş, diğerinde bekliyorsa söyler; üç depoyu toplayıp kaç gün yeteceğini hesaplar.',
+      range: F.date(P.TODAY) + ' · anlık', ruleId: 'PZR-01', right: U.matchChip(mp) });
     var b = demoBanner(ctx, mp); if (b) el.appendChild(b);
     var oos = mp.stockCards.filter(function (c) { return c.card.kind === 'amazon-oos'; }), poos = mp.stockCards.filter(function (c) { return c.card.kind === 'platform-oos'; });
     el.appendChild(U.kpis([
@@ -131,9 +149,9 @@
   }
   // ------------------------------------------------------------------ kârlılık
   function renderKar(el, ctx) {
-    var F = ctx.F, mp = ctx.mp(), rows = mp.rows, chans = ['amazon'].concat(mp.platforms);
-    U.head(el, 'Pazaryeri kârlılık karşılaştırma', 'Aynı üründe bir satıştan elinde kalan, platform platform: fiyattan KDV, o platformun komisyonu, kargosu, platform bedeli, ürün maliyetin ve stopaj düşülür. Hedef rengi Ürün marjı sayfasıyla aynı.',
-      h('button.btn', { type: 'button', onclick: function () { ctx.openInputs(); } }, 'Maliyetlerim'));
+    var F = ctx.F, P = ctx.P, mp = ctx.mp(), rows = mp.rows, chans = ['amazon'].concat(mp.platforms);
+    U.pageHead(el, { title: 'Pazaryeri kârlılık karşılaştırma', what: 'Aynı üründe bir satıştan elinde kalan, platform platform: fiyattan KDV, o platformun komisyonu, kargosu, platform bedeli, ürün maliyetin ve stopaj düşülür. Hedef rengi Ürün marjı sayfasıyla aynı.',
+      range: F.date(P.TODAY) + ' · anlık', ruleId: 'PZR-06', right: [U.matchChip(mp), h('button.btn', { type: 'button', onclick: function () { ctx.openInputs(); } }, 'Maliyetlerim')] });
     var b = demoBanner(ctx, mp); if (b) el.appendChild(b);
     var kp = chans.map(function (p) {
       return { k: ['Ortalama kâr, ' + L(p), U.pop(L(p) + '’da eşleşen ürünlerin adet başı kâr yüzdesinin ortalaması (KDV hariç fiyata göre). Formül: fiyat − KDV − komisyon − platform bedeli − kargo − ürün maliyeti − stopaj.', 'PZR-06')],
@@ -187,7 +205,8 @@
   // ------------------------------------------------------------------ fiyat
   function renderFiyat(el, ctx) {
     var F = ctx.F, P = ctx.P, mp = ctx.mp(), rows = mp.rows;
-    U.head(el, 'Pazaryeri fiyat karşılaştırma', 'Aynı ürünün Amazon, ' + mp.platforms.map(L).join(' ve ') + ' fiyatı yan yana. Amazon fiyatın kendi en ucuz kanalından ' + F.pct(P.PARITY_FLAG_PCT, 0) + '’ten fazla yüksekse bayrak koyar; fiyatı Simülatörde denersin.');
+    U.pageHead(el, { title: 'Pazaryeri fiyat karşılaştırma', what: 'Aynı ürünün Amazon, ' + mp.platforms.map(L).join(' ve ') + ' fiyatı yan yana. Amazon fiyatın kendi en ucuz kanalından ' + F.pct(P.PARITY_FLAG_PCT, 0) + '’ten fazla yüksekse bayrak koyar; fiyatı Simülatörde denersin.',
+      range: F.date(P.TODAY) + ' · anlık', ruleId: 'PZR-02', right: U.matchChip(mp) });
     var b = demoBanner(ctx, mp); if (b) el.appendChild(b);
     el.appendChild(U.kpis([
       { k: ['Amazon pahalı', U.pop('Amazon fiyatı, kendi diğer mağazandaki en ucuz fiyattan ' + F.pct(P.PARITY_FLAG_PCT, 0) + '’ten fazla yüksek. Müşteri ve Amazon’un fiyat rekabeti kuralı bunu görür.', 'PZR-02')], v: String(mp.flagged.length), s: 'ürün bayraklı', tone: mp.flagged.length ? 'neg' : null, id: 'pz-flagged' },
@@ -223,6 +242,7 @@
     var s1 = U.section('Ürün başına fiyat', rows.length + ' eşleşen ürün', root.DOM.qm('PZR-02'));
     s1.appendChild(holder); el.appendChild(s1); draw();
   }
+  root.PAZAR = { connCard: connCard, connWarning: connWarning, statusRow: statusRow, unmatchedSection: unmatchedSection };
   root.PAGES = root.PAGES || {};
   root.PAGES.pazarbaglanti = { render: renderConn };
   root.PAGES.pazarstok = { render: renderStok };

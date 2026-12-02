@@ -8,7 +8,8 @@
     var F = ctx.F, E = ctx.E, P = ctx.P, model = ctx.model, M = P.MONTH;
     var tab = TABS.some(function (t) { return t[0] === route.query.tab; }) ? route.query.tab : 'ozet';
     var S = E.stockSummary(model), rows = E.stockRows(model), repl = E.replenishRows(model), inb = E.inboundRows(model), aging = E.agingRows(model), strd = E.strandedRows(model);
-    U.head(el, 'Stok (FBA)', 'FBA stoğun ayrı takip edilir: depoya giden sevkiyatlar, depoda yaşlanan ürünler, satış hızı ve ne zaman ne kadar göndermen gerektiği. Seller Flex ve MFN stoğu Stok özeti’nin altında.');
+    U.pageHead(el, { title: 'Stok (FBA)', what: 'FBA stoğun ayrı takip edilir: depoya giden sevkiyatlar, depoda yaşlanan ürünler, satış hızı ve ne zaman ne kadar göndermen gerektiği. Seller Flex ve MFN stoğu Stok özeti’nin altında.',
+      range: F.date(P.TODAY) + ' · anlık', ruleId: 'STK-15' });
     var redCnt = S.bands.red;
     el.appendChild(U.kpis([
       { k: 'Satılabilir FBA stok', v: F.num(S.fulfillable) + ' adet', s: F.tl(S.fulfillableTL) + ' (bugünkü fiyatla)', rule: 'STK-15' },

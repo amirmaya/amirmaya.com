@@ -1,4 +1,4 @@
-/* Boot: bundle → inputs → model → router. */
+/* Boot: bundle → inputs → model → router. One rendition (Direction A, dark). First open (no finished setup) always lands on #/kurulum. */
 (function (root) {
   var h = root.DOM.h;
   var view = document.getElementById('view'), nav = document.getElementById('nav');
@@ -12,16 +12,23 @@
       resetInputs: function () { root.INPUTS.reset(storage()); build(); render(); },
       openInputs: function (focusSku) { root.INPUTS_DRAWER.open(ctx, focusSku); },
       go: function (hash) { location.hash = hash; },
+      rerender: function () { render(); },
       // pazaryeri: platforms picked in the survey (Q3), manual product map (localStorage), comparison module
       MP: root.MARKETPLACES,
       platforms: function () { return root.PERSONAS.platformsFor(root.PERSONAS.load(root.ONBOARDING.storage())); },
       mpMap: function () { return root.MARKETPLACES.loadMap(storage()); },
       saveMpMap: function (map) { root.MARKETPLACES.saveMap(storage(), map); render(); },
-      mp: function () { return root.MARKETPLACES.build(model, ctx.platforms(), ctx.mpMap()); } };
+      mp: function () { return root.MARKETPLACES.build(model, ctx.platforms(), ctx.mpMap()); },
+      // kurulum state (localStorage spdemo.setup.v1)
+      setup: function () { return root.SETUP.load(storage()); },
+      saveSetup: function (state) { root.SETUP.save(storage(), state); return state; } };
     root.APP_CTX = ctx;
   }
   function render() {
     var r = root.NAV.parseHash(location.hash);
+    // the flow owns the first visit: until Kurulum is finished (or skipped to the end) every route goes to #/kurulum
+    if (!root.SETUP.isReturning(ctx.setup()) && r.route !== 'kurulum') { location.hash = '#/kurulum'; return; }
+    document.body.classList.toggle('setup-mode', r.route === 'kurulum');
     root.NAV.renderNav(nav, r.route);
     var page = root.PAGES[r.route], meta = root.NAV.ROUTES.filter(function (x) { return x.id === r.route; })[0];
     document.title = meta.title + ' · ' + raw.meta.sellerLabel;
@@ -36,17 +43,12 @@
   }
   if (!raw) { view.appendChild(h('div.empty', null, 'Veri yüklenemedi: data/bundle.js bulunamadı. tools/build_mock.py ile üretin.')); return; }
   build();
-  var persona = root.PERSONAS.load(root.ONBOARDING.storage());
-  root.ONBOARDING.apply(persona);
+  root.ONBOARDING.apply(root.PERSONAS.load(root.ONBOARDING.storage()));
+  try { root.localStorage.removeItem('spdemo.theme.v1'); } catch (e) {}   // single rendition since 2026-12-02 (Direction A); the old light/dark key is dropped
+  document.getElementById('open-setup').addEventListener('click', function () { if (location.hash === '#/kurulum') render(); else location.hash = '#/kurulum'; });
   document.getElementById('open-modules').addEventListener('click', function () { root.ONBOARDING.panel(ctx, render); });
   document.getElementById('open-inputs').addEventListener('click', function () { ctx.openInputs(); });
   document.getElementById('open-ai').addEventListener('click', function () { root.AI_DRAWER.open(ctx); });
   root.addEventListener('hashchange', render);
   render();
-  if (!persona) root.ONBOARDING.survey(function (s) {
-    root.ONBOARDING.apply(s);
-    // first survey with Trendyol / Hepsiburada picked → start at the (mock) connection screen
-    if (s && !s.skipped && s.answers && s.answers.markets && s.answers.markets.length > 1) location.hash = '#/pazarbaglanti';
-    render();
-  });
 })(typeof self !== 'undefined' ? self : this);

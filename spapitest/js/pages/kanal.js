@@ -4,7 +4,8 @@
   var NAMES = { FBA: 'FBA (Amazon gönderir)', SF: 'Seller Flex (sen gönderirsin, Prime)', MFN: 'MFN (sen gönderirsin, Prime yok)' };
   function render(el, ctx) {
     var F = ctx.F, E = ctx.E, P = ctx.P, model = ctx.model, M = P.MONTH, C = E.channelModule(model), pm = C.prime;
-    U.head(el, 'Kanal & Prime', 'FBA ve Seller Flex teklifleri Prime rozeti taşır: Prime filtresinde görünür, teslimat sözü hızlıdır, kutuda avantajlıdır ve daha çok satar. MFN tekliflerde bunların hiçbiri yok.');
+    U.pageHead(el, { title: 'Kanal & Prime', what: 'FBA ve Seller Flex teklifleri Prime rozeti taşır: Prime filtresinde görünür, teslimat sözü hızlıdır, kutuda avantajlıdır ve daha çok satar. MFN tekliflerde bunların hiçbiri yok.',
+      range: F.monthName(P.MONTH) + ' · son tam ay', ruleId: 'CH-02' });
     el.appendChild(U.kpis([
       { k: 'Prime payı (adet)', v: F.pct(C.primeUnitShare), s: 'ciroda ' + F.pct(C.primeGmsShare) + ' · ürünlerin ' + F.pct(C.primeSkuShare, 0) + '’i', rule: 'CH-02' },
       { k: 'Dönüşüm, Prime', v: F.pct(pm.cvrPrime, 1), s: F.num(pm.sessionsPrime) + ' oturum', rule: 'CH-02' },

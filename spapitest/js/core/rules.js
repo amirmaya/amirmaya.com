@@ -11,6 +11,7 @@
     SB: { name: 'Amazon Ads API v3 · sbCampaigns (Sponsored Brands, ayrı yetki)', doc: 'https://advertising.amazon.com/API/docs/en-us/guides/reporting/v3/report-types/campaign' },
     TAX: { name: 'Vergi oranı (Maliyetlerim, muhasebecine sor)', doc: '' },
     OFFERS: { name: 'Product Pricing v0 · getItemOffersBatch', doc: D + 'reference/getitemoffersbatch' },
+    SP_PROFILE: { name: 'Amazon.com.tr satıcı profili (herkese açık sayfa, API değil)', doc: 'https://www.amazon.com.tr/sp?seller=<SellerId>' },
     FOEP: { name: 'Product Pricing v2022-05-01 · getFeaturedOfferExpectedPriceBatch', doc: D + 'reference/getfeaturedofferexpectedpricebatch' },
     CS: { name: 'Product Pricing v2022-05-01 · getCompetitiveSummary (referencePrices)', doc: D + 'reference/getcompetitivesummary' },
     INV: { name: 'FBA Inventory API v1 · getInventorySummaries', doc: D + 'reference/getinventorysummaries' },
@@ -33,6 +34,11 @@
     NOTIF: { name: 'Notifications API v1 (ANY_OFFER_CHANGED, PRICING_HEALTH, LISTINGS_ITEM_ISSUES_CHANGE)', doc: D + 'docs/notification-type-values' },
     INPUT: { name: 'Satıcı girdisi (Amazon bu bilgiyi bilmez)', doc: '' },
     ALL: { name: 'GET_MERCHANT_LISTINGS_ALL_DATA (All Listings: product-id, product-id-type)', doc: D + 'docs/report-type-values-inventory' },
+    CAT: { name: 'Catalog Items API 2022-04-01 · getCatalogItem (attributes, relationships, images)', doc: D + 'reference/getcatalogitem' },
+    LEDGERD: { name: 'GET_LEDGER_DETAIL_VIEW_DATA', doc: D + 'docs/report-type-values-fba' },
+    ADJ: { name: 'GET_FBA_FULFILLMENT_INVENTORY_ADJUSTMENTS_DATA', doc: D + 'docs/report-type-values-fba' },
+    LSTD: { name: 'Listings Items v2021-08-01 · getListingsItem (attributes, issues, productTypes)', doc: D + 'reference/getlistingsitem' },
+    PTD: { name: 'Product Type Definitions API · getDefinitionsProductType', doc: D + 'reference/getdefinitionsproducttype' },
     TY_INV: { name: 'Trendyol · products/approved/inventory-and-price (barcode, stockCode, salePrice, quantity)', doc: 'https://developers.trendyol.com/reference/filterapprovedproductsinventoryandprice' },
     TY_SET: { name: 'Trendyol · finance/che/settlements?transactionType=Sale (commissionRate, commissionAmount, sellerRevenue)', doc: 'https://developers.trendyol.com/reference/getsettlements' },
     TY_CARGO: { name: 'Trendyol · finance/che/cargo-invoice/{serial}/items (amount, desi)', doc: 'https://developers.trendyol.com/reference/getcargoinvoiceitems' },
@@ -226,7 +232,11 @@
     function () { return 'Kasım, 7 günlük atıf'; }, ['ADS', 'ST'], 'Reklam tıklaması ve oturum ayrı kaynaklardır: tıklama Ads API, oturum SP-API.', ['Ads API']);
   add('BB-02', 'Buy box', 'En çok çakıştığın satıcılar', ['Rakip teklifler', 'Aynı ASIN’de teklifi olan satıcı rakibindir; çok ASIN’de çakışan rakip fiyat baskısı kurar', 'Rakip başına ASIN sayısı, kazandığı ASIN'],
     'getItemOffersBatch Offers[] (MyOffer = false): SellerId başına çakışan ASIN sayısı, IsBuyBoxWinner = true olan ASIN sayısı; kanal: IsFulfilledByAmazon → FBA, PrimeInformation.IsPrime → SF (Prime), aksi MFN; puan: SellerFeedbackRating.SellerPositiveFeedbackRating',
-    function () { return '—'; }, ['OFFERS'], 'Mağaza adı SP-API’de yok; yalnızca SellerId gösterilir. SF çıkarımı UNVERIFIED.', ['UNVERIFIED']);
+    function () { return '—'; }, ['OFFERS'], 'Mağaza adı SP-API’de yok; BB-07 ile herkese açık profil sayfasından okunur (örnek veri). SF çıkarımı UNVERIFIED.', ['UNVERIFIED']);
+  add('BB-07', 'Buy box', 'Rakip adını nasıl buluyoruz', ['Teklifteki SellerId', 'Amazon’un herkese açık satıcı profili sayfası mağaza adını gösterir; uygulama dışında okunur ve tarihle saklanır', 'Mağaza adı'],
+    'ad = /sp?seller=<SellerId> sayfasının başlığı; SellerId → ad eşlemesi önbellekte (fetchedAt); eşleme yoksa SellerId gösterilir',
+    function () { return 'Önbellek tarihli; bu demo canlı çağrı yapmaz'; }, ['OFFERS', 'SP_PROFILE'],
+    'Sayfa robots.txt ile botlara kapalı ve kullanım koşulları otomatik erişimi yasaklar; elle veya tek seferlik, önbellekli bir okuma önerilir. SP-API yalnızca SellerId verir.', ['manuel']);
   add('BB-03', 'Buy box', 'Kim kazanıyor, ne kadar ucuz', ['Kazanan teklif', 'Kutuyu kim aldıysa o fiyat + gönderim avantajı', 'Kazanan fiyat ile senin fiyatın farkı ₺'],
     'fark = senin landed fiyatın (deal varsa deal fiyatı) − kazananın ListingPrice + Shipping', function () { return '—'; }, ['OFFERS']);
   add('BB-04', 'Buy box', 'Fiyat savaşı', ['ANY_OFFER_CHANGED olayları', 'Rakipler art arda fiyat kırıyorsa kutu fiyatı başa baş noktasına iner', 'Uyarı + başa baş fiyatı'],
@@ -331,20 +341,94 @@
   add('PZR-09', 'Pazaryeri', 'Platform satış hızı', ['Trendyol Sale satırları, Hepsiburada Payment satırları', 'Her satılan adet bir kayıt düşer; son 30 günün kaydı güne bölünür', 'Adet / gün'],
     'Trendyol hız = Sale satırı sayısı / 30; Hepsiburada hız = Payment satırı sayısı / 30; Amazon hızı Stok sayfasındaki v30 ile aynı',
     function (P) { return P.PLATFORM_VELOCITY_DAYS + ' gün'; }, ['TY_SET', 'HB_TX', 'PLAN']);
+  // ---------------- Varyasyon sağlığı (FEAT-005)
+  add('VAR-01', 'Varyasyon', 'Aile ve kırık aile tanımı', ['Katalog ilişkileri (parentAsins / childAsins)', 'Bir ebeveyn ve çocukları bir ailedir; kopuk veya yetim çocuk, çocuksuz ebeveyn, özellik uyumsuzluğu ya da bölünmüş aile aileyi kırık yapar', 'N aile kırık / M aile'],
+    'aile = Catalog Items relationships: childAsins taşıyan her ebeveyn ASIN; çocuk = parentAsins bu ebeveyni gösteren SKU; kırık = VAR-02, VAR-03 veya VAR-04’ten en az biri',
+    function () { return 'Kırık: kopuk / yetim çocuk, çocuksuz ebeveyn, özellik uyumsuzluğu veya bölünmüş aile'; }, ['CAT', 'LST'],
+    'Bölünmüş ailede ikinci ebeveyn ayrı aile sayılmaz; çocukları ana ailede “kopuk” görünür.');
+  add('VAR-02', 'Varyasyon', 'Kopuk ve yetim çocuk, çocuksuz ebeveyn', ['parentAsins, variationTheme', 'Ebeveyne bağlı olmayan beden ürün sayfasında seçilemez; müşteri onu ayrı aramada bulmak zorunda kalır, yorumlar birikmez', 'Kopuk / yetim çocuk listesi, çocuksuz ebeveyn'],
+    'yetim = bedenli SKU (itemName’de beden var) ve relationships’te parentAsins yok; kopuk = aynı model adının çocuğu başka ebeveyn altında; çocuksuz = childAsins boş',
+    function () { return 'Bedenli ürünler (ayakkabı, giyim); aksesuar aile kontrolüne girmez'; }, ['CAT', 'LST']);
+  add('VAR-03', 'Varyasyon', 'Özellik uyumsuzluğu (beden, renk, başlık, marka)', ['attributes: size_name, color_name, brand, item_name; variationTheme', 'Çocuğun bedeni başlığıyla, markası ve teması ebeveynle uyuşmazsa beden seçici yanlış gösterir ve aile sayfası güveni kırar', 'SKU, alan, beklenen, bulunan'],
+    'size_name ≠ başlıktaki beden; brand ≠ ebeveyn brand; variationTheme.theme ≠ ebeveyn teması; item_name (beden çıkarılınca) ≠ ebeveyn item_name',
+    function () { return 'Her alan için birebir eşitlik'; }, ['CAT']);
+  add('VAR-04', 'Varyasyon', 'Bölünmüş aile', ['Aynı model adı, birden fazla ebeveyn', 'Bedenler iki ayrı sayfada: yorumlar, sıralama ve reklam bölünür', 'Ana ebeveyn + kopuk çocuklar'],
+    'LST-03 ile aynı test: itemName’den beden çıkarılınca aynı model birden fazla parentAsins altında → en çok çocuğu olan ebeveyn ana aile, diğerleri kopuk', function () { return '—'; }, ['CAT', 'LST'],
+    'Listing & varyasyon sayfasındaki LST-03 ile aynı aileleri bulur; burada çözüm adımı ve etki eklenir.');
+  add('VAR-05', 'Varyasyon', 'Etki tahmini', ['Etkilenen çocukların Kasım satışı', 'Kopuk, yetim veya uyumsuz çocuğun satışı ortak ürün sayfasından yararlanamaz; bu satış risk altındadır', 'Aile ve toplam etki ₺'],
+    'etki = Σ etkilenen çocuk (kopuk + yetim + uyumsuz) için unitsOrdered × fiyat (Kasım); çocuksuz ebeveynde 0', function () { return 'Etkilenen çocuğun tüm Kasım satışı sayılır (varsayım)'; }, ['CAT', 'ST'],
+    'Gerçek kayıp bunun bir kısmıdır; sıralama hemen değil haftalar içinde kaybedilir.', ['varsayım']);
+  // ---------------- FBA stok izi (FEAT-005)
+  add('FBZ-01', 'FBA stok izi', 'Zaman çizelgesi', ['Ledger detayı, düzeltmeler, tazminat, removal, gelen sevkiyat', 'Her adet için olaylar tarih sırasına dizilir: gönderildi → teslim alındı → kayboldu / hasar → bulundu / tazmin → removal → geri gönderildi', 'SKU başına zaman çizelgesi'],
+    'olaylar: Fulfillment Inbound (gönderildi, teslim alındı), GET_LEDGER_DETAIL_VIEW_DATA Receipts, GET_FBA_FULFILLMENT_INVENTORY_ADJUSTMENTS_DATA reason (M kayıp, F bulundu, D hasar, E imha), GET_FBA_REIMBURSEMENTS_DATA, removal raporu; tarih + tür sırasıyla',
+    function () { return 'Yalnızca hareketi olan SKU’lar listelenir'; }, ['LEDGERD', 'ADJ', 'REIMB', 'REMOVAL', 'INB', 'INB0']);
+  add('FBZ-02', 'FBA stok izi', 'Kayıp adet = kayıp − bulunan', ['Düzeltme nedenleri M ve F', 'Depoda kaybolan adet sonra bulunabilir; net kayıp ikisinin farkıdır', 'Kayıp adet'],
+    'kayıp = Σ |quantity| (reason M) − Σ quantity (reason F); hasar (D) ayrı izlenir', function () { return 'Tüm dönem'; }, ['ADJ']);
+  add('FBZ-03', 'FBA stok izi', 'Tazminat eşlemesi', ['Tazminat satırı (sku, reason, tarih)', 'Tazminat aynı SKU’nun aynı türdeki kayıp / hasar olayına bağlanır; bağlanamayan tazminat tek başına görünür', 'Kayıp olayının “tazmin edildi” adımı'],
+    'eşleşme: sku aynı, reason Lost_* ↔ M veya Damaged_* ↔ D, kayıp tarihi ≤ onay tarihi ≤ kayıp + REIMB_ELIGIBLE_DAYS', function (P) { return P.REIMB_ELIGIBLE_DAYS + ' gün pencere'; }, ['REIMB', 'ADJ']);
+  add('FBZ-04', 'FBA stok izi', 'Tazmin bekleyen ve talep penceresi', ['Eşleşmemiş kayıp ve hasar adedi, ilk kayıp tarihi', 'Amazon kaybı belli bir süre kendi bulmayı dener; süre dolunca satıcı kayıp ve hasar için talep açabilir', 'Tazminat talebi aç listesi, bekleyen ₺'],
+    'açık = kayıp + hasar − bulunan − tazmin edilen; açık > 0 ve bugün − ilk kayıp ≥ REIMB_ELIGIBLE_DAYS → talep listesi; ₺ = açık × ürün maliyeti; süresi dolmayan “bekliyor”',
+    function (P) { return P.REIMB_ELIGIBLE_DAYS + ' gün (varsayım)'; }, ['ADJ', 'REIMB', 'INPUT'], 'Bekleme süresi ve tazminat tutarı Amazon politikasına göre değişir; ürün maliyeti ile değerlenir.', ['varsayım']);
+  add('FBZ-05', 'FBA stok izi', 'İadede (removal) olan adet ve gelen sevkiyat farkı', ['Removal raporu, gelen sevkiyat teslim adedi', 'Geri çekme emri verilen adet depodan çıkar; gönderilen ile teslim alınan arasındaki fark tazminat adayıdır', 'İadede olan adet, Gelen sevkiyatta fark listesi'],
+    'iadede = Σ in-process-quantity; fark = Σ max(0, QuantityShipped − QuantityReceived) (RECEIVING ve CLOSED sevkiyatlar); CLOSED + fark > 0 → tazminat adayı (STK-07 ile aynı)',
+    function () { return 'Fark > 0'; }, ['REMOVAL', 'INB', 'INB0']);
+  // ---------------- Listeleme hataları (FEAT-005)
+  add('HAT-01', 'Listeleme hataları', 'Hatalı ürün tanımı ve sayım', ['Listing özellikleri, ürün tipi tanımı, issues[]', 'Yanlış ürün tipi, eksik zorunlu özellik, görsel ve başlık kuralı ihlali, çift listing: her biri ürünü hatalı yapar', 'Hatalı ürün sayısı'],
+    'hatalı ürün = HAT-02…05’ten en az biri olan SKU; sayım SKU bazında (bir üründe birden fazla sorun tek sayılır)', function () { return 'En az 1 sorun'; }, ['LSTD', 'PTD']);
+  add('HAT-02', 'Listeleme hataları', 'Yanlış ürün tipi → komisyon farkı', ['productType, ürün tipi tanımının ücret kategorisi', 'Komisyon ürün tipine göre kesilir; yanlış tipte her satıştan fazla komisyon gider ve ürün yanlış rafta görünür', 'Ürün başına ayda fazla komisyon ₺'],
+    'listelenen tipin kategorisi ≠ SKU’nun gerçek kategorisi → fark = Kasım unitsOrdered × fiyat × (REFERRAL_RATE[listelenen] − REFERRAL_RATE[gerçek])',
+    function (P) { return 'Örnek oranlar: ayakkabı ' + pc(P.REFERRAL_RATE.AYAKKABI) + ', giyim ' + pc(P.REFERRAL_RATE.GIYIM) + ', çanta-aksesuar ' + pc(P.REFERRAL_RATE.CANTA_AKSESUAR); }, ['LSTD', 'PTD', 'FEES', 'ST'],
+    'Gerçek kategori Product Fees tahmininden; negatif fark (yanlış tipte daha ucuz komisyon) de hatadır, ₺ eksi gösterilir.');
+  add('HAT-03', 'Listeleme hataları', 'Eksik zorunlu özellik', ['requiredAttributes, attributes', 'Zorunlu özellik boşsa ürün filtrelerde çıkmaz; beden, renk, malzeme, cinsiyet alıcının süzdüğü alanlardır', 'SKU ve eksik alan listesi'],
+    'eksik = doğru ürün tipinin requiredAttributes’inde olup attributes’te boş olan alan (ana görsel HAT-04’te); önem issues[] ERROR ise ERROR, yoksa WARNING',
+    function () { return 'Zorunlu alan boş'; }, ['LSTD', 'PTD']);
+  add('HAT-04', 'Listeleme hataları', 'Görsel ve başlık kuralı', ['main_product_image_locator, item_name', 'Ana görsel yoksa veya kurala uymazsa listing bastırılır; tamamı büyük harf, promosyon ifadesi veya çok uzun başlık arama kalitesini düşürür', 'Görsel ve başlık sorunları'],
+    'görsel: locator boş veya issues[] main_product_image_locator; başlık: uzunluk > TITLE_MAX_LEN, harflerin tümü büyük, promosyon kelimesi (İNDİRİM, FIRSAT, KAMPANYA, ÜCRETSİZ KARGO)',
+    function (P) { return 'Başlık en fazla ' + P.TITLE_MAX_LEN + ' karakter'; }, ['LSTD']);
+  add('HAT-05', 'Listeleme hataları', 'Çift listing (barkod)', ['externally_assigned_product_identifier', 'Aynı barkod iki SKU’da ise aynı ürün iki sayfaya bölünür: yorumlar, sıralama ve reklam ikiye ayrılır', 'Çift listing çiftleri'],
+    'aynı EAN / UPC değerini taşıyan SKU’lar bir çift; her SKU satırında karşı SKU yazılır', function () { return 'Aynı barkod ≥ 2 SKU'; }, ['LSTD', 'ALL']);
+  add('HAT-06', 'Listeleme hataları', 'Görünürlük kaybı tahmini', ['Filtre özelliği eksik ürünlerin Kasım cirosu', 'Filtrede çıkmayan ürün o aramaların tümünü kaçırır; cironun bir payı kayıp sayılır', 'Ayda görünürlük kaybı ₺'],
+    'kayıp = Σ (size, color, material veya target_gender eksik SKU) Kasım unitsOrdered × fiyat × VISIBILITY_LOSS_SHARE', function (P) { return pc(P.VISIBILITY_LOSS_SHARE) + ' (varsayım)'; }, ['LSTD', 'ST'],
+    'Pay örnektir; gerçek etki kategori ve rekabete göre değişir.', ['varsayım']);
+  // ---------------- Metrik etkisi (MET): 90-day daily series, period comparison, exact bridges, correlation on daily changes
+  add('MET-01', 'Metrik etkisi', 'Günlük seri ve kaynakları', ['Sales & Traffic raporu (gün × SKU), Listings Items, Promotion Performance raporu, Ads API', 'Her metrik kendi kaynağından günlük okunur: satış / trafik / seçki SP-API raporlarından, deal kendi raporundan, reklam Amazon Ads API’den (SP-API değil)', '90 günlük hesap ve SKU serisi'],
+    'gms = orderedProductSales − iptal; units, sessions (GV), buyBoxPercentage, ASP = ciro / adet; aktif ASIN = o gün satılabilir listing; deal_gms = deal günlerindeki satış; ad_spend / ad_ops Ads raporundan', function () { return 'Seri 90 gün, günlük'; }, ['ST', 'LST', 'PPERF', 'ADS'],
+    'Reklam metrikleri ayrı yetki ister (Ads API). Bu demoda tüm seri örnek veridir.');
+  add('MET-02', 'Metrik etkisi', 'Dönem karşılaştırması (eşit pencere)', ['Seçilen pencere: 7 / 14 / 30 / 90 gün', 'Mevcut dönem = son N gün; önceki dönem = ondan önceki N gün. Toplamlar toplanır; oranlar (dönüşüm, ASP, ROAS, buy box) pencere üstünden yeniden hesaplanır, günlük oranların ortalaması alınmaz', 'Dönem değeri, önceki değer, fark, % fark'],
+    'cur = Σ son N gün; prev = Σ önceki N gün; oran = Σ pay / Σ payda; % fark = (cur − prev) / prev; prev = 0 → “—”', function () { return 'N ∈ {7, 14, 30, 90}; 90 günde önceki dönem yok'; }, ['ENGINE']);
+  add('MET-03', 'Metrik etkisi', 'GMS köprüsü (tam ayrışım)', ['Önceki ve mevcut dönem net GMS, adet, ASP (GMS / adet)', 'GMS = adet × ortalama fiyat. Fark iki bacağa ayrılır: adet etkisi ve fiyat / karışım etkisi. Simetrik iki dönem yöntemi: bacaklar farkı TAM olarak toplar, açıklanamayan kalan yok. Aynı net GMS serisi: köprünün sonu, Özet’teki rakam ve tek cümle aynı sayıdır', 'Önceki GMS → adet etkisi → ASP etkisi → mevcut GMS'],
+    'ΔGMS = Δadet × (ASP₀ + ASP₁) / 2 + ΔASP × (adet₀ + adet₁) / 2; yuvarlama kalanı en büyük bacağa yazılır, gösterilen bacaklar da tam toplar', function () { return 'Kalan = 0 (tam)'; }, ['ST', 'ENGINE'],
+    'Buy box, seçki, deal ve reklam köprüye bacak olarak EKLENMEZ: birbiriyle örtüşür, çift sayar; yanında “eşlik eden sürücü” olarak gösterilir (MET-05).');
+  add('MET-04', 'Metrik etkisi', 'Adet köprüsü (GV × dönüşüm)', ['Önceki ve mevcut dönem oturum ve adet', 'Adet = oturum × dönüşüm; aynı tam ayrışım: trafik etkisi + dönüşüm etkisi', 'Önceki adet → GV etkisi → dönüşüm etkisi → mevcut adet'],
+    'Δadet = ΔGV × (CVR₀ + CVR₁) / 2 + ΔCVR × (GV₀ + GV₁) / 2', function () { return 'Kalan = 0 (tam)'; }, ['ST', 'ENGINE']);
+  add('MET-05', 'Metrik etkisi', 'Eşlik eden sürücüler', ['Buy box %, aktif ASIN, deal cirosu, reklam harcaması: dönem farkları', 'Bu metrikler ciroyu dönüşüm ve trafik üzerinden etkiler; köprüyle aynı anda gösterilir ama toplanmaz', 'Her sürücü için fark ve etkilenen SKU sayısı'],
+    'fark = cur − prev; etkilenen SKU = buy box’ı ≥ 1 puan değişen / son 7 günde oturumu sıfırlanan / deal cirosu değişen / reklam harcaması değişen SKU sayısı', function () { return 'Buy box eşiği 1 puan'; }, ['ST', 'LST', 'PPERF', 'ADS']);
+  add('MET-06', 'Metrik etkisi', 'Sürücü tablosu ve arkadaki 3 SKU', ['Her metriğin dönem ve önceki değeri, SKU serileri', 'Metrik başına fark, % fark ve GMS ile korelasyon; hareketin arkasındaki ilk 3 SKU metriğin kendi biriminde |Δ| (oranlarda ağırlıklı) ile sıralanır', 'Mutlak etkiye göre sıralı tablo'],
+    'sıra = |% fark| azalan; top3 = SKU |Δ| × ağırlık (dönüşümde GV, ASP ve buy box’ta adet / GV) azalan', function () { return 'İlk 3 SKU'; }, ['ST', 'ENGINE']);
+  add('MET-07', 'Metrik etkisi', 'Korelasyon (günlük değişimler)', ['İki metriğin günlük serisi', 'Pearson r seviyeler değil GÜNLÜK DEĞİŞİMLER üzerinden; yalnızca iki metriğin de tanımlı olduğu günler; CORR_MIN_N gözlemden az ise “yeterli veri yok”. Birlikte hareket gösterir, nedensellik değil', 'Korelasyon matrisi, hücreye tıklayınca saçılım'],
+    'r = Σ(Δx − Δx̄)(Δy − Δȳ) / √(Σ(Δx − Δx̄)² Σ(Δy − Δȳ)²); n < CORR_MIN_N → null; sabit seri → null', function (P) { return 'En az ' + P.CORR_MIN_N + ' gözlem (7 ve 14 günlük pencerede yetersiz)'; }, ['ENGINE'],
+    'Birlikte hareket, nedensellik değil. AI açıklaması yok.');
+  add('MET-08', 'Metrik etkisi', 'Zaman çizelgesi olayları', ['Deal başlangıç / bitiş, fiyat değişikliği, stok bitişi, buy box kaybı, listing bastırma, askıda stok, sevkiyat teslim', 'Olaylar tarih ekseninde işaretlenir; işarete gelince hangi SKU’ları etkilediği görünür', 'Zaman çizelgesindeki işaretler'],
+    'olay tarihi seçili pencerede ise işaret; kaynak: Promotions, Listings issues, FBA inventory, ANY_OFFER_CHANGED, Fulfillment Inbound', function () { return '8 olay türü'; }, ['PROMO', 'LST', 'INV', 'NOTIF', 'INB']);
+  add('MET-09', 'Metrik etkisi', 'Tek cümlelik özet', ['Aynı dönem toplamları', 'Kural metni: GMS % farkı, GV ve dönüşüm % farkı, buy box ve stokta olmayan ASIN önceki→mevcut, deal ve reklam farkı; grafikteki seriden hesaplanır, AI yazmaz', 'Bir cümle'],
+    '“GMS ±%: GV ±% ve dönüşüm ±%; buy box a→b, stokta olmayan ASIN x→y, deal cirosu ±%, reklam harcaması ±%.”', function () { return 'Deal ve reklam ≥ %10 farkta yazılır'; }, ['ENGINE']);
   var CAUSAL = [
     { girdi: 'Gönderim kanalı (FBA / SF / MFN)', mekanizma: 'FBA ve SF teklifleri Prime rozeti taşır: Prime filtresi, hızlı teslimat, kutuda avantaj', cikti: 'Trafik ve dönüşüm', kural: 'CH-01, CH-02, CH-03, CH-04, CH-05, ADS-03', kaynak: 'getItemOffersBatch (IsFulfilledByAmazon, PrimeInformation), Sales & Traffic' },
-    { girdi: 'Fiyat (rakiplere göre)', mekanizma: 'Öne çıkan teklif (buy box) en uygun fiyat + gönderim + satıcı metriğine gider', cikti: 'Dönüşüm', kural: 'BB-01, BB-02, BB-03, BB-04, BB-05, BB-06, SIM-03, SIM-08', kaynak: 'getFeaturedOfferExpectedPriceBatch, getItemOffersBatch' },
+    { girdi: 'Fiyat (rakiplere göre)', mekanizma: 'Öne çıkan teklif (buy box) en uygun fiyat + gönderim + satıcı metriğine gider', cikti: 'Dönüşüm', kural: 'BB-01, BB-02, BB-03, BB-04, BB-05, BB-06, BB-07, SIM-03, SIM-08', kaynak: 'getFeaturedOfferExpectedPriceBatch, getItemOffersBatch' },
     { girdi: 'Deal ve kupon fiyatı', mekanizma: 'Deal fiyatı referans fiyatın yeterince altında değilse bastırılır; rozet tıklama ve dönüşüm getirir', cikti: 'Trafik, dönüşüm, marj', kural: 'SIM-04, DL-01, DL-02, DL-03, DL-04, DL-05, DL-06, MRJ-03', kaynak: 'Promotions API, getCompetitiveSummary' },
     { girdi: 'Stok', mekanizma: 'Stok bitince trafik ve satış durur, sıralama düşer; fazla stok depolama ücreti yakar', cikti: 'Adet, kâr', kural: 'STK-01…13, ADS-02', kaynak: 'getInventorySummaries, GET_FBA_INVENTORY_PLANNING_DATA, Fulfillment Inbound' },
     { girdi: 'Reklam bütçesi', mekanizma: 'Gösterim → tıklama (CTR) → oturum → satış (dönüşüm)', cikti: 'Oturum, adet, ROAS', kaynak: 'Ads API spAdvertisedProduct (ayrı yetki), Sales & Traffic', kural: 'ADS-01…09' },
     { girdi: 'Listing kalitesi', mekanizma: 'Eksik görsel/özellik listingi bastırır; bozuk varyasyon bedeni seçilemez kılar', cikti: 'Görünürlük', kural: 'LST-01, LST-02, LST-03, LST-04', kaynak: 'Listings Items (issues, relationships)' },
     { girdi: 'Ürün maliyeti, vergi ve hedef', mekanizma: 'Satıştan KDV, Amazon ücretleri, kargo, reklam, maliyet ve stopaj düşülür; hedefin altındaki ürüne fiyat veya maliyet düzeltmesi önerilir', cikti: 'Cebine kalan, hedef durumu', kural: 'PNL-16, PNL-17, PNL-18, PNL-19, MRJ-04, MRJ-05, MRJ-06', kaynak: 'Finances API + satıcı girdisi' },
     { girdi: 'Diğer pazaryerlerindeki fiyat ve stok', mekanizma: 'Aynı ürün kendi diğer mağazanda daha ucuzsa Amazon fiyat rekabeti bunu görür; bir kanalda biten stok başka kanalda bekliyor olabilir; komisyon ve kargo platforma göre değişir', cikti: 'Fiyat paritesi, birleşik stok günü, platform başına kâr', kural: 'PZR-01, PZR-02, PZR-03, PZR-04, PZR-05, PZR-06, PZR-07, PZR-08, PZR-09', kaynak: 'All Listings raporu + Trendyol / Hepsiburada satıcı API’leri (örnek veri)' },
+    { girdi: 'Katalog kalitesi (varyasyon, ürün tipi, özellikler)', mekanizma: 'Kırık aile bedeni seçilemez kılar ve yorumları böler; yanlış ürün tipi fazla komisyon keser; eksik özellik ürünü filtrelerden düşürür; çift listing sıralamayı böler', cikti: 'Görünürlük, komisyon, dönüşüm', kural: 'VAR-01, VAR-02, VAR-03, VAR-04, VAR-05, HAT-01, HAT-02, HAT-03, HAT-04, HAT-05, HAT-06', kaynak: 'Catalog Items, Listings Items (attributes, issues), Product Type Definitions' },
+    { girdi: 'FBA depo hareketleri (kayıp, hasar, iade)', mekanizma: 'Depoda kaybolan veya hasar gören adet satılamaz; tazminat eşleşmezse para geri gelmez; removal ile çekilen adet stoktan düşer; gelen sevkiyat farkı tazminat adayıdır', cikti: 'Kayıp adet, tazminat ₺, stok', kural: 'FBZ-01, FBZ-02, FBZ-03, FBZ-04, FBZ-05, STK-07', kaynak: 'GET_LEDGER_DETAIL_VIEW_DATA, inventory adjustments, reimbursements, removal raporu, Fulfillment Inbound' },
+    { girdi: 'Metriklerin zaman içindeki hareketi', mekanizma: 'Ciro = adet × fiyat, adet = oturum × dönüşüm; iki dönem farkı tam ayrışımla bacaklara bölünür; buy box, seçki, deal ve reklam eşlik eden sürücüdür; günlük değişimler üzerinden korelasyon birlikte hareketi gösterir', cikti: 'GMS köprüsü, sürücü tablosu, korelasyon', kural: 'MET-01, MET-02, MET-03, MET-04, MET-05, MET-06, MET-07, MET-08, MET-09', kaynak: 'Sales & Traffic (günlük), Listings Items, Promotion Performance, Ads API' },
     { girdi: 'Operasyon (gönderim, iptal, takip)', mekanizma: 'Kötü metrik buy box payını düşürür, hesabı riske atar', cikti: 'Kutu, hesap durumu, iade', kural: 'HL-01, HL-02, RT-01, RT-02, RT-03, RT-04', kaynak: 'GET_V2_SELLER_PERFORMANCE_REPORT' }
   ];
   var BY = {};
   R.forEach(function (r) { BY[r.id] = r; });
   var X = { RULES: R, CAUSAL: CAUSAL, SOURCES: SRC, rule: function (id) { return BY[id] || null; },
-    MODULE_ORDER: ['Özet', 'Aylık P&L', 'Ürün marjı', 'Fiyat simülatörü', 'Stok', 'Reklam', 'Buy box', 'Kanal & Prime', 'Deal & kupon', 'Listing', 'İade', 'Hesap sağlığı', 'Pazaryeri'] };
+    MODULE_ORDER: ['Özet', 'Metrik etkisi', 'Aylık P&L', 'Ürün marjı', 'Fiyat simülatörü', 'Stok', 'Reklam', 'Buy box', 'Kanal & Prime', 'Deal & kupon', 'Listing', 'Varyasyon', 'Listeleme hataları', 'İade', 'Hesap sağlığı', 'FBA stok izi', 'Pazaryeri'] };
   if (typeof module === 'object' && module.exports) module.exports = X; else root.RULES = X;
 })(typeof self !== 'undefined' ? self : this);
