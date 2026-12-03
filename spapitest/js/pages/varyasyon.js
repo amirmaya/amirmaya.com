@@ -23,7 +23,7 @@
       h('div.card-head', null, h('div.card-title', null, f.name), h('span.spacer'), f.broken ? U.statusChip(KIND[f.kind] || f.kind, f.kind === 'orphan' ? 'neg' : 'warn') : U.statusChip('sağlam', 'pos')),
       h('div.fam-parent', null, h('span.chip.plat', null, 'ebeveyn'), h('span', null, f.parentSku + ' · ' + f.parentAsin), h('span.faint', null, ' · tema ' + (f.theme || '—'))),
       rows.length ? h('div.fam-rows', null, rows) : U.empty('Bu ebeveynin altında çocuk yok.', 'Çocukları bağla ya da ebeveyn listingini kapat.'),
-      f.broken ? h('p.fix-line', null, h('strong', null, 'Düzeltme: '), f.fix) : null,
+      f.broken ? h('p.fix-line', { title: f.fix }, h('strong', null, 'Düzeltme: '), f.fix.split(' → ')[f.fix.indexOf(' → ') >= 0 ? 1 : 0]) : null,
       f.broken ? h('p.note', null, f.affected.length ? f.affected.length + ' beden etkileniyor · ' + F.monthOnly(M) + ' satışı ' + F.tl(f.impactTL) + ' (' + F.num(f.units) + ' adet)' : 'Satış etkisi yok (çocuk yok).', ' ', qm('VAR-05')) : null);
   }
   function render(el, ctx) {

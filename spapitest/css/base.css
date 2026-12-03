@@ -4,16 +4,18 @@ body { font-family: var(--font); font-size: var(--fs-body); line-height: 1.5; -w
 a { color: var(--accent); text-decoration: none; }
 a:hover { color: var(--accent-hover); text-decoration: underline; }
 h1, h2, h3, p { margin: 0; }
-h1 { font-family: var(--font-display); font-size: var(--fs-h1); font-weight: 700; letter-spacing: -0.01em; line-height: 1.1; }
+h1 { font-family: var(--font-display); font-size: var(--fs-h1); font-weight: 700; letter-spacing: normal; line-height: 1.2; }
 h2 { font-size: var(--fs-h2); font-weight: 600; }
 .num, .tnum { font-variant-numeric: tabular-nums; }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea, optgroup { font: inherit; color: inherit; letter-spacing: normal; }
+svg text { font-family: var(--font); letter-spacing: normal; }
+html { font-synthesis: none; }
 ::selection { background: var(--accent-soft); }
 /* header: a thin black band, brand in the display face */
 .app-header { position: fixed; top: 0; left: 0; right: 0; height: var(--header-h); background: var(--bg); border-bottom: 1px solid var(--border);
   display: flex; align-items: center; padding: 0 var(--space-5); gap: var(--space-4); z-index: 20; }
 .brand { display: flex; align-items: baseline; gap: var(--space-2); }
-.brand-name { font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: .02em; }
+.brand-name { font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: normal; }
 .brand-sub { color: var(--text-3); font-size: 13px; }
 .header-right { margin-left: auto; display: flex; align-items: center; gap: var(--space-3); }
 .period { color: var(--text-2); font-size: 13px; }
@@ -33,7 +35,7 @@ button, input, select { font: inherit; color: inherit; }
 .section { margin-top: var(--space-7); }
 .section:first-of-type { margin-top: 0; }
 .section-head { display: flex; align-items: baseline; gap: var(--space-3); margin-bottom: var(--space-4); }
-.section-head h2 { font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: -0.005em; }
+.section-head h2 { font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: normal; }
 .section-head .meta { color: var(--text-3); font-size: 13px; }
 .section-head .right { margin-left: auto; }
 .muted { color: var(--text-2); }

@@ -5,24 +5,12 @@
   var h = root.DOM.h, U = root.UI;
   function L(p) { return root.MARKETPLACES.LABEL[p]; }
   function sess() { try { return root.sessionStorage; } catch (e) { return null; } }
-  function matchedLine(mp, F) {
-    return mp.platforms.map(function (p) { var x = mp.summary.matched[p]; return x ? L(p) + ' ' + F.num(x.matched) + ' / ' + F.num(x.total) : null; }).filter(Boolean).join(' · ');
-  }
   function demoBanner(ctx, mp) {
     var conn = root.MARKETPLACES.loadConn(sess()), missing = mp.platforms.filter(function (p) { return !conn[p]; });
     if (!missing.length) return null;
-    return h('div.info', { style: 'margin-bottom:16px' }, h('span.dot'), h('span', null, 'Demo: ' + missing.map(L).join(' ve ') + ' bağlantısı kurulmadı; örnek veri yine görünür. '),
-      h('a', { href: '#/ayarlar?tab=baglantilar' }, 'Ayarlar → Bağlantılar'));
+    return h('div.info.demo-line', null, h('span.dot'), h('span', null, 'Demo: ' + missing.map(L).join(' ve ') + ' bağlı değil.'), h('a', { href: '#/ayarlar?tab=baglantilar' }, 'Bağla'));
   }
   function platChip(p) { return h('span.chip.plat', { 'data-plat': p }, L(p)); }
-  function stockCell(F, stock, v, cover, P) {
-    var E = root.ENGINE;
-    return h('span', null, h('b', null, F.num(stock)), h('div.faint.small', null, 'hız ' + F.num(v, 1) + '/gün' + (cover !== null ? ' · ' : ''), cover !== null ? U.bandChip(E.coverBand(cover, P), cover, F) : null));
-  }
-  function marginCell(F, u) {
-    if (!u) return h('span.faint', null, '—');
-    return h('span', null, h('span', { class: u.margin < 0 ? 'neg-text' : '', style: 'font-weight:600' }, F.tl(u.margin)), h('div.faint.small', null, F.pct(u.marginPct)), h('div', { style: 'margin-top:2px' }, U.targetChip(u)));
-  }
   // ------------------------------------------------------------------ bağlantı pieces (shared by Kurulum step 4 and Ayarlar → Bağlantılar)
   function field(id, label, type, help) {
     return h('div.field.conn-field', null, h('label', { htmlFor: id }, label, help ? h('small', null, help) : null), h('input', { type: type || 'text', id: id, autocomplete: 'off', placeholder: 'demo' }));
@@ -67,7 +55,7 @@
   }
   /* the warning every connection screen carries */
   function connWarning() {
-    return h('div.warnline', { style: 'margin:0 0 16px' }, h('span.dot.warn'), h('span', null, 'Bu anahtarlar hesabında yazma yetkisi de verir: fiyat ve stok değiştirebilir. Bu araç yalnızca okur, hiçbir şeyi değiştirmez.'));
+    return h('div.warnline', { style: 'margin:0 0 16px' }, h('span.dot.warn'), h('span', null, 'Anahtar yazma yetkisi de verir; bu araç yalnızca okur.'));
   }
   /* status table row for Ayarlar → Bağlantılar: [platform, chip, son senkron, eşleşme] */
   function statusRow(ctx, p) {
@@ -110,137 +98,141 @@
   }
   /* the old #/pazarbaglanti route now lives in Ayarlar */
   function renderConn(el, ctx) { ctx.go('#/ayarlar?tab=baglantilar'); }
-  // ------------------------------------------------------------------ stok
-  function renderStok(el, ctx) {
-    var F = ctx.F, P = ctx.P, mp = ctx.mp(), rows = mp.rows;
-    U.pageHead(el, { title: 'Pazaryeri stok karşılaştırma', what: 'Aynı ürünün Amazon, ' + mp.platforms.map(L).join(' ve ') + ' stoğu yan yana. Bir kanalda bitmiş, diğerinde bekliyorsa söyler; üç depoyu toplayıp kaç gün yeteceğini hesaplar.',
-      range: F.date(P.TODAY) + ' · anlık', ruleId: 'PZR-01', right: U.matchChip(mp) });
+  // ------------------------------------------------------------------ shared v5 head for the three comparison pages
+  /* title + one line + range chip + match chip + Fiyat · Stok · Kâr tabs + demo line + Sonraki adım (nx) */
+  function mpHead(el, ctx, mp, o, nx) {
+    U.pageHead(el, { title: o.title, range: ctx.F.date(ctx.P.TODAY) + ' · anlık', ruleId: o.ruleId, what: o.what, right: [U.matchChip(mp)].concat(o.right || []), next: false });
+    el.appendChild(root.SIMPLE.mpTabs(o.tab));
     var b = demoBanner(ctx, mp); if (b) el.appendChild(b);
-    var oos = mp.stockCards.filter(function (c) { return c.card.kind === 'amazon-oos'; }), poos = mp.stockCards.filter(function (c) { return c.card.kind === 'platform-oos'; });
-    el.appendChild(U.kpis([
-      { k: ['Eşleşen ürün', U.pop('Barkod veya ürün koduyla en az bir platformda karşılığı bulunan Amazon ürünü sayısı.', 'PZR-01')], v: String(rows.length), s: matchedLine(mp, F), id: 'pz-matched' },
-      { k: ['Amazon’da 0, başka kanalda var', U.pop('Amazon stoğu sıfır ama aynı ürün Trendyol veya Hepsiburada deposunda duruyor. O stoğu Amazon’a taşımayı düşün.', 'PZR-05')], v: String(oos.length), s: 'ürün · ' + F.num(oos.reduce(function (t, c) { return t + c.card.stock; }, 0)) + ' adet bekliyor', tone: oos.length ? 'neg' : null, id: 'pz-oos' },
-      { k: ['Başka kanalda 0, Amazon’da var', U.pop('Trendyol veya Hepsiburada’da stok bitti ve orada satış vardı; Amazon stoğundan pay ayırabilirsin.', 'PZR-05')], v: String(poos.length), s: 'ürün', tone: poos.length ? 'warn' : null },
-      { k: ['Diğer kanallardaki stok', U.pop('Trendyol quantity ve Hepsiburada availableStock toplamı, eşleşen ürünlerde.', 'PZR-04')], v: F.num(mp.totalPlatformStock), s: 'adet, Amazon dışında' },
-      { k: ['Birleşik stok günü (orta değer)', U.pop('Üç kanalın stoğu / üç kanalın günlük satış hızı; eşleşen ürünlerin ortadaki değeri.', 'PZR-04')], v: mp.medianCover !== null ? F.num(Math.floor(mp.medianCover)) + ' gün' : '—', s: 'eşleşen ürünlerde' }
-    ]));
-    var s1 = U.section('Taşıma fırsatları', mp.stockCards.length + ' kart', root.DOM.qm('PZR-05'));
-    s1.appendChild(h('div.card', { id: 'pz-cards' }, mp.stockCards.length ? h('div.mini-list', null, mp.stockCards.map(function (c) {
-      return h('div', null, h('span', null, U.skuCell(c.row.s, { channel: false })), h('span', null, U.statusChip(c.card.text, c.card.kind === 'amazon-oos' ? 'neg' : 'warn'),
-        h('div.faint.small', { style: 'text-align:right;margin-top:4px' }, c.card.kind === 'amazon-oos' ? 'Amazon’da satış durdu; ' + L(c.card.p) + ' stoğundan taşı' : L(c.card.p) + '’da satış vardı (hız ' + F.num(c.row.platforms[c.card.p].v, 1) + '/gün)')));
-    })) : U.empty('Bir kanalda 0, diğerinde stok olan ürün yok.', 'Aşağıdaki tabloda dağılımı gör.')));
-    el.appendChild(s1);
-    var cols = [
-      { key: 'sku', label: 'Ürün', sort: function (r) { return r.sku; }, cell: function (r) { return U.skuCell(r.s, { sim: true }); } },
-      { key: 'a', label: 'Amazon', right: true, sort: function (r) { return r.s.stock; }, cell: function (r) { return stockCell(F, r.s.stock, r.s.v30, r.stock.amazonCover, P); } }
-    ];
-    mp.platforms.forEach(function (p) {
-      cols.push({ key: p, label: L(p), right: true, sort: function (r) { return r.platforms[p] ? r.platforms[p].stock : -1; }, cell: function (r) {
-        var x = r.platforms[p]; return x ? stockCell(F, x.stock, x.v, x.v > 0 ? x.stock / x.v : null, P) : h('span.faint', null, 'eşleşmedi'); } });
-    });
-    cols.push({ key: 't', label: 'Toplam', right: true, sort: function (r) { return r.stock.total; }, cell: function (r) { return h('b', null, F.num(r.stock.total)); } });
-    cols.push({ key: 'c', label: 'Birleşik stok günü', right: true, sort: function (r) { return r.stock.cover === null ? 1e9 : r.stock.cover; }, cell: function (r) {
-      return h('span', null, U.bandChip(root.ENGINE.coverBand(r.stock.cover, P), r.stock.cover, F), h('div.faint.small', null, 'hız ' + F.num(r.stock.totalV, 1) + '/gün')); } });
-    var s2 = U.section('Ürün başına stok dağılımı', rows.length + ' eşleşen ürün', root.DOM.qm('PZR-04'));
-    s2.appendChild(h('div.card', { id: 'pz-stok-table' }, U.limitedTable(cols, rows, 30, { sortKey: 'c', sortDir: 1 }),
-      h('p.note', null, 'Stok: Amazon = FBA satılabilir veya kendi stoğun; Trendyol = quantity; Hepsiburada = availableStock. Hız: Amazon son 30 gün sevk / 30; platformlar son 30 günün satış kaydı / 30 ', U.pop('Platform hızı = son 30 günde o ürün için düşen satış kaydı sayısı bölü 30. Trendyol’da Sale satırı, Hepsiburada’da Payment satırı.', 'PZR-09'),
-        '. Birleşik stok günü = toplam stok / toplam hız ', U.pop('Üç kanaldaki stoğu toplar, üç kanaldaki günlük satışa böleriz; renkler Stok sayfasıyla aynı.', 'PZR-04'), '.')));
-    el.appendChild(s2);
+    if (nx) el.appendChild(root.SIMPLE.next(nx));
   }
-  // ------------------------------------------------------------------ kârlılık
-  function renderKar(el, ctx) {
-    var F = ctx.F, P = ctx.P, mp = ctx.mp(), rows = mp.rows, chans = ['amazon'].concat(mp.platforms);
-    U.pageHead(el, { title: 'Pazaryeri kârlılık karşılaştırma', what: 'Aynı üründe bir satıştan elinde kalan, platform platform: fiyattan KDV, o platformun komisyonu, kargosu, platform bedeli, ürün maliyetin ve stopaj düşülür. Hedef rengi Ürün marjı sayfasıyla aynı.',
-      range: F.date(P.TODAY) + ' · anlık', ruleId: 'PZR-06', right: [U.matchChip(mp), h('button.btn', { type: 'button', onclick: function () { ctx.openInputs(); } }, 'Maliyetlerim')] });
-    var b = demoBanner(ctx, mp); if (b) el.appendChild(b);
-    var kp = chans.map(function (p) {
-      return { k: ['Ortalama kâr, ' + L(p), U.pop(L(p) + '’da eşleşen ürünlerin adet başı kâr yüzdesinin ortalaması (KDV hariç fiyata göre). Formül: fiyat − KDV − komisyon − platform bedeli − kargo − ürün maliyeti − stopaj.', 'PZR-06')],
-        v: F.pct(mp.avgMargin[p]), s: 'eşleşen ürünlerin ortalaması', id: 'pz-avg-' + p, tone: mp.avgMargin[p] < 0 ? 'neg' : null };
+  // ------------------------------------------------------------------ stok (v5: tiles = filter, then Amazon | Trendyol | Hepsiburada stock columns)
+  function renderStok(el, ctx) {
+    var F = ctx.F, P = ctx.P, mp = ctx.mp(), rows = mp.rows, SP = root.SIMPLE, E = root.ENGINE, chans = ['amazon'].concat(mp.platforms);
+    var byKind = {}; mp.stockCards.forEach(function (c) { (byKind[c.row.sku] = byKind[c.row.sku] || []).push(c.card); });
+    var oos = mp.stockCards.filter(function (c) { return c.card.kind === 'amazon-oos'; }), poos = mp.stockCards.filter(function (c) { return c.card.kind === 'platform-oos'; });
+    var first = oos[0] || poos[0];
+    mpHead(el, ctx, mp, { title: 'Stok karşılaştırma', tab: 'pazarstok', ruleId: 'PZR-04',
+      what: 'Aynı ürünün stoğu her mağazada yan yana. Bir kanalda bitmiş, diğerinde bekliyorsa kırmızı. Birleşik stok günü = üç kanalın stoğu / üç kanalın günlük satışı.' },
+      first ? { text: first.card.text + ': ' + E.shortTitle(first.row.s) + '.', label: first.card.kind === 'amazon-oos' ? 'Amazon’a gönder' : 'Stok ayır', href: '#/stok?tab=replenish', id: 'pz-next' }
+        : { text: 'Stoklar dengeli. Sırada kârlılık var.', label: 'Kâra bak', href: '#/pazarkar', id: 'pz-next' });
+    var f = 'all', holder = h('div');
+    var order = rows.slice().sort(function (x, y) {
+      var kx = byKind[x.sku] ? 1 : 0, ky = byKind[y.sku] ? 1 : 0;
+      return (ky - kx) || ((x.stock.cover === null ? 1e9 : x.stock.cover) - (y.stock.cover === null ? 1e9 : y.stock.cover));
     });
+    function draw() {
+      root.DOM.clear(holder);
+      holder.appendChild(SP.tiles([
+        { id: 'all', label: 'Ortak ürün', value: String(rows.length), elId: 'pz-matched', ruleId: 'PZR-01' },
+        { id: 'aoos', label: 'Amazon’da 0, başkasında var', value: String(oos.length), tone: oos.length ? 'neg' : null, elId: 'pz-oos', ruleId: 'PZR-05' },
+        { id: 'poos', label: 'Başkasında 0, Amazon’da var', value: String(poos.length), tone: poos.length ? 'warn' : null, ruleId: 'PZR-05' },
+        { label: 'Birleşik stok günü', value: mp.medianCover !== null ? F.num(Math.floor(mp.medianCover)) + ' gün' : '—', ruleId: 'PZR-04' }
+      ], f, function (id) { if (id) { f = id; draw(); } }));
+      var want = f === 'aoos' ? 'amazon-oos' : (f === 'poos' ? 'platform-oos' : null);
+      var list = want ? order.filter(function (r) { return (byKind[r.sku] || []).some(function (c) { return c.kind === want; }); }) : order;
+      if (!list.length) { holder.appendChild(SP.emptyCta('Bu filtrede ürün yok.', 'Tümünü göster', null, function () { f = 'all'; draw(); })); return; }
+      holder.appendChild(h('div.cmp-legend', null, h('span.cmp-key.win', null, 'stok burada'), h('span.cmp-key.bad', null, 'stok bitti'), U.pop('Stok: Amazon = FBA satılabilir veya kendi stoğun; Trendyol = quantity; Hepsiburada = availableStock. Gün = stok / son 30 günün günlük satışı.', 'PZR-09')));
+      holder.appendChild(SP.compare({ id: 'pz-stok-table', channels: chans, rows: list, limit: 30,
+        product: function (r) { return h('div.cmp-prod', { title: r.sku }, E.shortTitle(r.s)); },
+        cell: function (r, p) {
+          var cards = byKind[r.sku] || [];
+          if (p === 'amazon') {
+            var aBad = cards.some(function (c) { return c.kind === 'amazon-oos'; });
+            return { v: F.num(r.s.stock), tone: aBad ? 'bad' : null, note: r.stock.amazonCover !== null ? F.num(Math.floor(r.stock.amazonCover)) + ' gün' : null };
+          }
+          var x = r.platforms[p]; if (!x) return null;
+          var bad = cards.some(function (c) { return c.kind === 'platform-oos' && c.p === p; }), src = cards.some(function (c) { return c.kind === 'amazon-oos' && c.p === p; });
+          return { v: F.num(x.stock), tone: bad ? 'bad' : (src ? 'win' : null), note: x.v > 0 ? F.num(Math.floor(x.stock / x.v)) + ' gün' : null };
+        },
+        action: function (r) { return h('span', null, U.bandChip(E.coverBand(r.stock.cover, P), r.stock.cover, F)); } }));
+    }
+    el.appendChild(holder); draw();
+  }
+  // ------------------------------------------------------------------ kârlılık (v5: average per channel, then per-product unit profit columns; click → breakdown)
+  function renderKar(el, ctx) {
+    var F = ctx.F, P = ctx.P, mp = ctx.mp(), rows = mp.rows, chans = ['amazon'].concat(mp.platforms), SP = root.SIMPLE, E = root.ENGINE;
     var leader = chans.slice().sort(function (a, b) { return mp.bestCount[b] - mp.bestCount[a]; })[0];
-    kp.push({ k: ['En kârlı kanal', U.pop('Her ürünün adet kârı üç platformda hesaplanır; en yüksek olan kanal sayılır. Değer, en çok üründe kazanan kanal.', 'PZR-06')], v: L(leader),
-      s: chans.map(function (p) { return L(p) + ' ' + mp.bestCount[p]; }).join(' · ') + ' ürün', id: 'pz-best' });
-    el.appendChild(U.kpis(kp));
+    function unitOf(r, p) { return p === 'amazon' ? r.amazon.unit : (r.platforms[p] ? r.platforms[p].unit : null); }
+    var loss = rows.filter(function (r) { var u = r.amazon.unit; return u && u.margin < 0 && r.best !== 'amazon'; });
+    mpHead(el, ctx, mp, { title: 'Kâr karşılaştırma', tab: 'pazarkar', ruleId: 'PZR-06',
+      what: 'Aynı üründe bir satıştan kalan, platform platform: fiyat − KDV − komisyon − platform bedeli − kargo − ürün maliyeti − stopaj. Reklam, iade ve kupon burada yok.',
+      right: [h('button.btn', { type: 'button', onclick: function () { ctx.openInputs(); } }, 'Maliyetlerim')] },
+      loss.length ? { text: E.shortTitle(loss[0].s) + ': Amazon’da zarar, ' + L(loss[0].best) + '’da kâr.', label: 'Simülatörde dene', href: '#/simulator?sku=' + encodeURIComponent(loss[0].sku), id: 'pz-next' }
+        : { text: 'En kârlı kanal: ' + (leader === 'amazon' ? 'Amazon' : L(leader)) + '. Fiyatlara bak.', label: 'Fiyata bak', href: '#/pazarfiyat', id: 'pz-next' });
+    el.appendChild(SP.tiles(chans.map(function (p) {
+      return { label: 'Ortalama kâr · ' + (p === 'amazon' ? 'Amazon' : L(p)), value: F.pct(mp.avgMargin[p]), elId: 'pz-avg-' + p, tone: mp.avgMargin[p] < 0 ? 'neg' : (p === leader ? 'pos' : null), ruleId: 'PZR-06' };
+    }).concat([{ label: 'En kârlı kanal', value: leader === 'amazon' ? 'Amazon' : L(leader), elId: 'pz-best', ruleId: 'PZR-06' }])));
     var selected = (rows.filter(function (r) { return r.best !== 'amazon'; })[0] || rows[0]).sku, detail = h('div');
     function drawDetail() {
       root.DOM.clear(detail);
       var r = rows.filter(function (x) { return x.sku === selected; })[0], s = r.s;
-      var units = chans.map(function (p) { return p === 'amazon' ? r.amazon.unit : (r.platforms[p] ? r.platforms[p].unit : null); });
+      var units = chans.map(function (p) { return unitOf(r, p); });
       var lines = [
         ['Fiyat (KDV dahil)', function (u) { return F.tl(u.price); }, null],
         ['KDV', function (u) { return F.tl(-u.kdv); }, 'PNL-19'],
-        ['Komisyon', function (u) { return h('span', null, F.tl(-u.commission), h('div.faint.small', null, F.pct(u.commissionRate) + ' · ' + u.rateSrc)); }, 'PZR-07'],
-        ['Kargo', function (u) { return h('span', null, F.tl(-u.shipping), h('div.faint.small', null, u.shipSrc)); }, 'PZR-08'],
-        ['Platform bedeli', function (u) { return h('span', null, F.tl(-u.platformFee), h('div.faint.small', null, u.feeSrc)); }, 'PZR-08'],
-        ['Ürün maliyeti', function (u) { return h('span', null, F.tl(-u.cogs), h('div.faint.small', null, u.cogsSource)); }, 'PNL-10'],
+        ['Komisyon', function (u) { return h('span', { title: u.rateSrc }, F.tl(-u.commission), h('div.faint.small', null, F.pct(u.commissionRate))); }, 'PZR-07'],
+        ['Kargo', function (u) { return h('span', { title: u.shipSrc }, F.tl(-u.shipping)); }, 'PZR-08'],
+        ['Platform bedeli', function (u) { return h('span', { title: u.feeSrc }, F.tl(-u.platformFee)); }, 'PZR-08'],
+        ['Ürün maliyeti', function (u) { return h('span', { title: u.cogsSource }, F.tl(-u.cogs)); }, 'PNL-10'],
         ['Stopaj', function (u) { return F.tl(-u.stopaj); }, 'PNL-17'],
-        ['Birim kâr', function (u) { return h('span', null, h('b', { class: u.margin < 0 ? 'neg-text' : '' }, F.tl(u.margin)), ' ', h('span.muted', null, F.pct(u.marginPct)), ' ', U.targetChip(u)); }, 'PZR-06']
+        ['Birim kâr', function (u) { return h('span', null, h('b', { class: u.margin < 0 ? 'neg-text' : '' }, F.tl(u.margin)), ' ', h('span.muted', null, F.pct(u.marginPct))); }, 'PZR-06']
       ];
       var tb = h('tbody');
       lines.forEach(function (ln, i) {
         tb.appendChild(h('tr', { class: i === lines.length - 1 ? 'total' : '' }, h('td', null, ln[0], ln[2] ? [' ', root.DOM.qm(ln[2])] : null),
-          units.map(function (u) { return h('td.r', null, u ? ln[1](u) : h('span.faint', null, 'eşleşmedi')); })));
+          units.map(function (u, k) { return h('td', { class: 'r' + (i === lines.length - 1 && chans[k] === r.best ? ' cmp-win' : '') }, u ? ln[1](u) : h('span.faint', null, '—')); })));
       });
       detail.appendChild(h('div.card', { id: 'pz-kar-detail' },
-        h('div.card-head', null, h('div', null, h('div.card-title', null, s.title), h('div.faint.small', null, s.sku + (s.barcode ? ' · barkod ' + s.barcode : ' · barkod yok'))), h('span.spacer'),
-          h('span.chip.accent', null, 'En kârlı: ' + L(r.best)), h('a.btn', { href: '#/simulator?sku=' + encodeURIComponent(s.sku) }, 'Simülatörde dene')),
-        h('table.tbl.unit-tbl', null, h('thead', null, h('tr', null, h('th', null, 'Kalem'), chans.map(function (p) { return h('th.r', null, L(p)); }))), tb),
-        h('p.note', null, 'Üç kanal aynı formülle: fiyat − KDV − komisyon − platform bedeli − kargo − ürün maliyeti − stopaj. Reklam, iade ve kupon burada yok; Ürün marjı sayfasındaki Amazon rakamı onları da düşer. ', root.DOM.qm('PZR-06'))));
+        h('div.card-head', null, h('div', null, h('div.card-title', null, s.title), h('div.faint.small', null, s.sku)), h('span.spacer'),
+          h('span.chip.accent', null, 'En kârlı: ' + (r.best === 'amazon' ? 'Amazon' : L(r.best))), h('a.btn', { href: '#/simulator?sku=' + encodeURIComponent(s.sku) }, 'Simülatörde dene')),
+        h('div.tbl-wrap', null, h('table.tbl.unit-tbl.cmp-tbl', null, h('thead', null, h('tr', null, h('th', null, 'Kalem'), chans.map(function (p) { return h('th.r.cmp-ch', { 'data-plat': p }, SP.platHead(p)); }))), tb))));
     }
-    var cols = [{ key: 'sku', label: 'Ürün', sort: function (r) { return r.sku; }, cell: function (r) {
-      return h('div.sku-cell', null, h('button.btn.link', { type: 'button', onclick: function () { selected = r.sku; drawDetail(); detail.scrollIntoView({ block: 'start' }); } }, root.ENGINE.shortTitle(r.s)), h('div.faint.small', null, r.sku)); } }];
-    chans.forEach(function (p) {
-      cols.push({ key: p, label: L(p), right: true, sort: function (r) { var u = p === 'amazon' ? r.amazon.unit : (r.platforms[p] && r.platforms[p].unit); return u ? u.margin : -1e9; },
-        cell: function (r) { return marginCell(F, p === 'amazon' ? r.amazon.unit : (r.platforms[p] && r.platforms[p].unit)); } });
-    });
-    cols.push({ key: 'best', label: 'En kârlı', sort: function (r) { return r.best; }, cell: function (r) { return platChip(r.best); } });
-    var s1 = U.section('Seçili ürünün dökümü', 'platform platform', root.DOM.qm('PZR-06')); s1.appendChild(detail); el.appendChild(s1);
-    var s2 = U.section('Tüm eşleşen ürünler', rows.length + ' ürün');
-    s2.appendChild(h('div.card', { id: 'pz-kar-table' }, U.limitedTable(cols, rows, 30, { sortKey: 'amazon', sortDir: 1 }),
-      h('p.note', null, 'Komisyon: Amazon ücret tahmini; Trendyol son satışların commissionRate ortalaması ', U.pop('Trendyol satış öncesi oran vermez; her satılan adedin kaydında commissionRate yazar, ortalamasını alırız. Kayıt yoksa mağaza ortalaması.', 'PZR-07'),
-        '; Hepsiburada komisyon servisi. Kargo ve platform bedeli kayıtlardan adet başına ', U.pop('Trendyol kargo faturası kalemleri sipariş numarasıyla satışa bağlanır; Hepsiburada’da DeliveryProcessingFee + ShipmentCostSharingExpense kargo, ProcessingFeeExpense platform bedelidir.', 'PZR-08'), '. Satırdaki ürün adına tıklarsan dökümü yukarıda açılır.')));
-    el.appendChild(s2);
+    el.appendChild(h('div.cmp-legend', null, h('span.cmp-key.win', null, 'en kârlı'), h('span.cmp-key.bad', null, 'zarar'), U.pop('Komisyon: Amazon ücret tahmini, Trendyol son satışların commissionRate ortalaması, Hepsiburada komisyon servisi. Kargo ve platform bedeli kayıtlardan adet başına. Ürün adına tıkla: döküm aşağıda açılır.', 'PZR-07')));
+    el.appendChild(SP.compare({ id: 'pz-kar-table', channels: chans, rows: rows.slice().sort(function (x, y) { return (x.amazon.unit ? x.amazon.unit.margin : 0) - (y.amazon.unit ? y.amazon.unit.margin : 0); }), limit: 30,
+      product: function (r) { return h('button.btn.link.cmp-prod', { type: 'button', title: r.sku, onclick: function () { selected = r.sku; drawDetail(); detail.scrollIntoView({ block: 'start' }); } }, E.shortTitle(r.s)); },
+      cell: function (r, p) {
+        var u = unitOf(r, p); if (!u) return null;
+        return { v: F.tl(u.margin), tone: u.margin < 0 ? 'bad' : (r.best === p ? 'win' : null), note: F.pct(u.marginPct) };
+      } }));
+    var s1 = U.section('Seçili ürün', null, root.DOM.qm('PZR-06')); s1.appendChild(detail); el.appendChild(s1);
     drawDetail();
   }
   // ------------------------------------------------------------------ fiyat
+  /* v5 simplified: title + one line, Fiyat · Stok · Kâr tabs, four big-number tiles that are also the filter, then the
+     side-by-side table (Amazon | Trendyol | Hepsiburada columns, cheapest cell green, Amazon red when flagged). Notes → i popovers. */
   function renderFiyat(el, ctx) {
-    var F = ctx.F, P = ctx.P, mp = ctx.mp(), rows = mp.rows;
-    U.pageHead(el, { title: 'Pazaryeri fiyat karşılaştırma', what: 'Aynı ürünün Amazon, ' + mp.platforms.map(L).join(' ve ') + ' fiyatı yan yana. Amazon fiyatın kendi en ucuz kanalından ' + F.pct(P.PARITY_FLAG_PCT, 0) + '’ten fazla yüksekse bayrak koyar; fiyatı Simülatörde denersin.',
-      range: F.date(P.TODAY) + ' · anlık', ruleId: 'PZR-02', right: U.matchChip(mp) });
-    var b = demoBanner(ctx, mp); if (b) el.appendChild(b);
-    el.appendChild(U.kpis([
-      { k: ['Amazon pahalı', U.pop('Amazon fiyatı, kendi diğer mağazandaki en ucuz fiyattan ' + F.pct(P.PARITY_FLAG_PCT, 0) + '’ten fazla yüksek. Müşteri ve Amazon’un fiyat rekabeti kuralı bunu görür.', 'PZR-02')], v: String(mp.flagged.length), s: 'ürün bayraklı', tone: mp.flagged.length ? 'neg' : null, id: 'pz-flagged' },
-      { k: ['Aynı fiyat', U.pop('Fark ±' + F.pct(P.PARITY_EQUAL_TOL, 0) + ' içinde.', 'PZR-02')], v: String(mp.equal.length), s: 'ürün' },
-      { k: ['Amazon en ucuz', U.pop('Amazon fiyatı diğer kanallarının hepsinden düşük.', 'PZR-03')], v: String(mp.amazonCheapest.length), s: 'ürün', tone: 'pos' },
-      { k: ['Ortalama fark (bayraklılarda)', U.pop('Bayraklı ürünlerde (Amazon − en ucuz diğer kanal) / en ucuz diğer kanal ortalaması.', 'PZR-02')], v: mp.avgDiff !== null ? F.pctSigned(mp.avgDiff) : '—', s: 'Amazon, en ucuz kanala göre' }
-    ]));
-    var f = 'all';
-    var holder = h('div');
+    var F = ctx.F, P = ctx.P, mp = ctx.mp(), rows = mp.rows, SP = root.SIMPLE, chans = ['amazon'].concat(mp.platforms);
+    var order = rows.slice().sort(function (x, y) { return (y.parity.flag - x.parity.flag) || (y.parity.diffPct - x.parity.diffPct); });
+    var top = order[0] && order[0].parity.flag ? order[0] : null;
+    mpHead(el, ctx, mp, { title: 'Fiyat karşılaştırma', tab: 'pazarfiyat', ruleId: 'PZR-02',
+      what: 'Aynı ürünün KDV dahil müşteri fiyatı her mağazada. Amazon fiyatın diğer mağazandan belirgin yüksekse Amazon’un fiyat rekabeti kuralı bunu görür.' },
+      top ? { text: root.ENGINE.shortTitle(top.s) + ': Amazon ' + F.pct(top.parity.diffPct, 0) + ' pahalı.', label: 'Simülatörde düzelt', href: '#/simulator?sku=' + encodeURIComponent(top.sku), id: 'pz-next' }
+        : { text: 'Fiyatların dengeli. Sırada stok var.', label: 'Stoka bak', href: '#/pazarstok', id: 'pz-next' });
+    var f = 'all', holder = h('div');
     function draw() {
       root.DOM.clear(holder);
-      var list = f === 'flag' ? mp.flagged : (f === 'equal' ? mp.equal : (f === 'cheap' ? mp.amazonCheapest : rows));
-      holder.appendChild(U.pills([{ id: 'all', label: 'Tümü', count: rows.length }, { id: 'flag', label: 'Amazon pahalı', count: mp.flagged.length }, { id: 'equal', label: 'Aynı fiyat', count: mp.equal.length }, { id: 'cheap', label: 'Amazon en ucuz', count: mp.amazonCheapest.length }], f, function (id) { f = id; draw(); }));
-      var cols = [
-        { key: 'sku', label: 'Ürün', sort: function (r) { return r.sku; }, cell: function (r) { return U.skuCell(r.s, { channel: false }); } },
-        { key: 'a', label: 'Amazon', right: true, sort: function (r) { return r.s.price; }, cell: function (r) { return h('span', { style: 'font-weight:600' }, F.price(r.s.price)); } }
-      ];
-      mp.platforms.forEach(function (p) {
-        cols.push({ key: p, label: L(p), right: true, sort: function (r) { return r.platforms[p] ? r.platforms[p].price : 1e12; }, cell: function (r) {
-          var x = r.platforms[p]; if (!x) return h('span.faint', null, 'eşleşmedi');
-          return h('span', null, F.price(x.price), x.campaign ? h('div.faint.small', null, 'kampanya · liste ' + F.price(x.listPrice)) : (x.listPrice && x.listPrice > x.price + 0.01 ? h('div.faint.small', null, 'liste ' + F.price(x.listPrice)) : null)); } });
-      });
-      cols.push({ key: 'ch', label: 'En ucuz', sort: function (r) { return r.parity.cheapest; }, cell: function (r) { return platChip(r.parity.cheapest); } });
-      cols.push({ key: 'd', label: 'Amazon farkı', right: true, sort: function (r) { return r.parity.diffPct; }, cell: function (r) {
-        return h('span', { class: r.parity.flag ? 'neg-text' : (r.parity.amazonCheapest ? 'pos-text' : ''), style: 'font-weight:600' }, F.pctSigned(r.parity.diffPct)); } });
-      cols.push({ key: 'st', label: 'Durum', sort: function (r) { return r.parity.flag ? 0 : (r.parity.equal ? 1 : 2); }, cell: function (r) {
-        return h('div', null, r.parity.flag ? U.statusChip('Amazon ' + F.pct(r.parity.diffPct, 0) + ' pahalı', 'neg') : (r.parity.equal ? U.statusChip('Aynı fiyat') : (r.parity.amazonCheapest ? U.statusChip('Amazon en ucuz', 'pos') : U.statusChip('Amazon biraz pahalı', 'warn'))),
-          h('div.fix-line', { style: 'margin-top:4px' }, h('a', { href: '#/simulator?sku=' + encodeURIComponent(r.sku) }, r.parity.flag ? F.price(r.parity.cheapestOtherPrice) + ' ile Simülatörde dene' : 'Simülatörde dene'))); } });
-      holder.appendChild(h('div.card', { id: 'pz-fiyat-table' }, list.length ? U.limitedTable(cols, list, 30, { sortKey: 'd' }) : U.empty('Bu filtrede ürün yok.', 'Tümü’ne dön.'),
-        h('p.note', null, 'Fiyatlar KDV dahil müşteri fiyatıdır. Trendyol = salePrice, Hepsiburada = price (bugün geçerli kampanya varsa pricings[].finalPrice) ', U.pop('Hepsiburada’da kampanya süresince müşteri finalPrice öder; karşılaştırma o fiyatla yapılır, liste fiyatı altta yazar.', 'PZR-02'),
-          '. En ucuz kanal ', U.pop('Üç fiyatın en düşüğü. Eşleşmeyen platform karşılaştırmaya girmez.', 'PZR-03'), '. Bayrak eşiği ' + F.pct(P.PARITY_FLAG_PCT, 0) + ' (varsayım).')));
+      holder.appendChild(SP.tiles([
+        { id: 'all', label: 'Ortak ürün', value: String(rows.length), ruleId: 'PZR-01' },
+        { id: 'flag', label: 'Amazon pahalı', value: String(mp.flagged.length), tone: mp.flagged.length ? 'neg' : null, elId: 'pz-flagged', ruleId: 'PZR-02' },
+        { id: 'equal', label: 'Aynı fiyat', value: String(mp.equal.length) },
+        { id: 'cheap', label: 'Amazon en ucuz', value: String(mp.amazonCheapest.length), tone: 'pos', ruleId: 'PZR-03' }
+      ], f, function (id) { f = id; draw(); }));
+      var pick = f === 'flag' ? function (r) { return r.parity.flag; } : (f === 'equal' ? function (r) { return r.parity.equal; } : (f === 'cheap' ? function (r) { return r.parity.amazonCheapest; } : null));
+      var list = pick ? order.filter(pick) : order;
+      if (!list.length) { holder.appendChild(SP.emptyCta('Bu filtrede ürün yok.', 'Tümünü göster', null, function () { f = 'all'; draw(); })); return; }
+      holder.appendChild(h('div.cmp-legend', null, h('span.cmp-key.win', null, 'en ucuz'), h('span.cmp-key.bad', null, 'Amazon pahalı'), U.pop('Fiyatlar KDV dahil müşteri fiyatı. Hepsiburada’da kampanya varsa kampanya fiyatı. Bayrak eşiği ' + F.pct(P.PARITY_FLAG_PCT, 0) + ' (varsayım).', 'PZR-02')));
+      holder.appendChild(SP.compare({ id: 'pz-fiyat-table', channels: chans, rows: list, limit: 30,
+        product: function (r) { return h('div.cmp-prod', { title: r.sku }, root.ENGINE.shortTitle(r.s)); },
+        cell: function (r, p) {
+          var win = !r.parity.equal && r.parity.cheapest === p;
+          if (p === 'amazon') return { v: F.price(r.s.price), tone: r.parity.flag ? 'bad' : (win ? 'win' : null), note: r.parity.flag ? F.pct(r.parity.diffPct, 0) + ' pahalı' : null };
+          var x = r.platforms[p]; if (!x) return null;
+          return { v: F.price(x.price), tone: win ? 'win' : null, note: x.campaign ? 'kampanya' : null };
+        },
+        action: function (r) { return r.parity.flag ? h('span.fix-line', null, h('a', { href: '#/simulator?sku=' + encodeURIComponent(r.sku) }, 'Düzelt')) : null; } }));
     }
-    var s1 = U.section('Ürün başına fiyat', rows.length + ' eşleşen ürün', root.DOM.qm('PZR-02'));
-    s1.appendChild(holder); el.appendChild(s1); draw();
+    el.appendChild(holder); draw();
   }
   root.PAZAR = { connCard: connCard, connWarning: connWarning, statusRow: statusRow, unmatchedSection: unmatchedSection };
   root.PAGES = root.PAGES || {};

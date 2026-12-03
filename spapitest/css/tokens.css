@@ -1,9 +1,55 @@
-/* Design tokens — Direction A (chosen 2026-12-02, user delegated): one dark performance rendition for the whole app.
-   Near-black ground, few large surfaces at two elevations, crisp white primary text, one accent (blue) for actions and
-   links only, zone colours (green / yellow / red) only on scored things. Typography is first-class: a condensed display
-   face for big numerals and short headings, a neutral legible face for body and tables, tabular numerals everywhere.
-   Components use tokens only; flat surfaces, hairline borders, one accent. */
+/* v5 (2026-12-03, user): light is the default, dark is optional (header toggle Açık/Koyu, localStorage spdemo.theme.v2,
+   applied in <head> before first paint). One system sans stack (--font) for every surface incl. SVG text, inputs and popovers;
+   no letter-spacing tuning anywhere (letter-spacing: normal), tabular numerals, no synthetic bold. */
 :root {
+  --bg: #F4F6F8;
+  --surface: #FFFFFF;
+  --surface-2: #F0F2F5;
+  --surface-muted: #EBEEF2;
+  --border: #DDE1E6;
+  --border-strong: #C3C9D0;
+  --text: #111418;
+  --text-2: #4A535C;
+  --text-3: #636C75;
+  --accent: #0062B8;
+  --accent-hover: #004E94;
+  --accent-soft: rgba(0, 98, 184, .10);
+  --on-accent: #FFFFFF;
+  --pos: #15692D;
+  --pos-soft: rgba(21, 105, 45, .11);
+  --warn: #7A6300;
+  --warn-soft: rgba(190, 160, 0, .16);
+  --neg: #C62828;
+  --neg-soft: rgba(198, 40, 40, .09);
+  --bar: #E3E7EB;
+  --bar-strong: #C3C9D0;
+  --line: #111418;
+  --shadow-hero: 0 1px 3px rgba(16, 24, 32, .08);
+  --shadow-pop: 0 8px 24px rgba(16, 24, 32, .14);
+  --shadow-modal: 0 16px 48px rgba(16, 24, 32, .18);
+  --backdrop: rgba(16, 24, 32, .35);
+  --backdrop-soft: rgba(16, 24, 32, .55);
+  color-scheme: light;
+  --radius: 20px;
+  --radius-sm: 10px;
+  --shadow: none;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
+  --gutter: 16px;
+  --card-h: 200px;
+  --card-h-full: 260px;
+  --fs-hero: 72px; --fw-hero: 700;
+  --fs-card: 36px; --fw-card: 700;
+  --fs-kpi: 30px; --fw-kpi: 700;
+  --fs-caption: 12px; --fw-caption: 600; --ls-caption: normal;
+  --fs-h1: 30px; --fs-h2: 17px; --fs-body: 14px; --fs-small: 12px;
+  --header-h: 56px; --nav-w: 224px;
+  --motion: .8s cubic-bezier(.2, .7, .2, 1);
+  --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: var(--font);
+  --font-num: var(--font);
+}
+html[data-theme="dark"] {
   --bg: #000000;
   --surface: #0F1215;
   --surface-2: #161A1E;
@@ -16,7 +62,7 @@
   --accent: #0A9BEC;
   --accent-hover: #3DB3F3;
   --accent-soft: rgba(10, 155, 236, .16);
-  --on-accent: #FFFFFF;
+  --on-accent: #001018;
   --pos: #30D158;
   --pos-soft: rgba(48, 209, 88, .16);
   --warn: #FFD60A;
@@ -26,29 +72,11 @@
   --bar: #262C32;
   --bar-strong: #3A4249;
   --line: #E6EBF0;
-  --radius: 20px;
-  --radius-sm: 10px;
-  --shadow: none;
   --shadow-hero: 0 30px 80px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .04);
   --shadow-pop: 0 12px 32px rgba(0, 0, 0, .6);
   --shadow-modal: 0 24px 64px rgba(0, 0, 0, .7);
   --backdrop: rgba(0, 0, 0, .6);
   --backdrop-soft: rgba(0, 0, 0, .88);
-  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
-  --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
-  --gutter: 16px;
-  --card-h: 200px;
-  --card-h-full: 260px;
-  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-display: "Avenir Next Condensed", "SF Compact Display", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
-  --font-num: var(--font-display);
-  --fs-hero: 72px; --fw-hero: 700;
-  --fs-card: 36px; --fw-card: 700;
-  --fs-kpi: 30px; --fw-kpi: 700;
-  --fs-caption: 11px; --fw-caption: 600; --ls-caption: .10em;
-  --fs-h1: 30px; --fs-h2: 17px; --fs-body: 14px; --fs-small: 12px;
-  --header-h: 56px; --nav-w: 224px;
-  --motion: .8s cubic-bezier(.2, .7, .2, 1);
   color-scheme: dark;
 }
 @media (prefers-reduced-motion: reduce) { :root { --motion: 0s; } }

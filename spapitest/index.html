@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
+<script>try { if (localStorage.getItem('spdemo.theme.v2') === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) {}</script>
 <title>Korayspor · Satıcı paneli</title>
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/base.css">
@@ -11,13 +12,14 @@
 </head>
 <body>
 <header class="app-header">
-  <div class="brand"><span class="brand-name">Korayspor</span><span class="brand-sub">Satıcı paneli · Amazon.com.tr</span><a id="open-guide" class="btn link" href="#/rehber">Rehber</a></div>
+  <div class="brand"><span class="brand-name">Korayspor</span><span class="brand-sub">Satıcı paneli</span><a id="open-guide" class="btn link" href="#/rehber">Rehber</a></div>
   <div class="header-right">
     <span class="period">Kasım 2026 · son tam ay</span>
+    <span class="theme-toggle" id="theme-toggle" role="group" aria-label="Tema"><button type="button" data-theme-pick="light">Açık</button><button type="button" data-theme-pick="dark">Koyu</button></span>
     <span class="chip warn" id="demo-badge">Demo · örnek veriler</span>
-    <button class="btn" type="button" id="open-setup">Kurulumu değiştir</button>
+    <button class="btn" type="button" id="open-setup">Kurulum</button>
     <button class="btn" type="button" id="open-modules">Modüller</button>
-    <button class="btn" type="button" id="open-ai">Opsiyonel: kendi AI’nla sor</button>
+    <button class="btn" type="button" id="open-ai">AI’ya sor</button>
     <button class="btn" type="button" id="open-inputs">Maliyetlerim</button>
   </div>
 </header>
@@ -40,6 +42,7 @@
 <script src="js/ui/timeline.js"></script>
 <script src="js/ui/nav.js"></script>
 <script src="js/ui/page.js"></script>
+<script src="js/ui/simple.js"></script>
 <script src="js/ui/onboarding.js"></script>
 <script src="js/ui/tour.js"></script>
 <script src="js/pages/inputs-drawer.js"></script>

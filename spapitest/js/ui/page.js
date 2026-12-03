@@ -1,12 +1,22 @@
 /* Shared page pieces for the module pages: page head, info popover, KPI grid, sections, SKU cell, band chip, tabs, CSV download, "show all". */
 (function (root) {
   var h = root.DOM.h;
-  /* Page head pattern (every module page): h1 · date-range chip · info button for the page's first rule · optional right node; one-sentence `what` below. */
+  /* Page head pattern (every module page, v5): h1 · date-range chip · round i · optional right node; below it ONE short line
+     (o.line, else ROUTES[].line of the page) and the page's "Sonraki adım" (o.next, else ROUTES[].next; o.next === false = none).
+     The old one-paragraph explanation (o.what) is no longer printed: it opens from the i next to the title (page rule + that text). */
   function pageHead(el, o) {
     o = o || {};
-    el.appendChild(h('div.page-head', null,
-      h('div.row', null, h('h1', null, o.title), o.range ? h('span.range-chip', null, o.range) : null, o.ruleId ? info(o.ruleId) : null, h('span.spacer'), o.right || null),
-      o.what ? h('p.sub', null, o.what) : null));
+    var id = el.getAttribute ? el.getAttribute('data-page') : null, meta = id && root.MODULES ? root.MODULES.get(id) : null;
+    var line = o.line || (meta && meta.line) || null, nx = o.next === false ? null : (o.next || (meta && meta.next) || null);
+    var i = o.ruleId ? (o.what ? info(o.ruleId, { text: o.what }) : info(o.ruleId)) : null;
+    el.appendChild(h('div.page-head.v5-head', null,
+      h('div.row', null, h('h1', null, o.title), o.range ? h('span.range-chip', null, o.range) : null, i, h('span.spacer'), o.right || null),
+      line ? h('p.v5-line', null, line) : null));
+    if (nx && root.SIMPLE) {
+      var href = nx.href ? root.MODULES.href(nx.href) : null;
+      if (nx.href && !href) return;   // the target module is switched off: no hint rather than a dead link
+      el.appendChild(root.SIMPLE.next({ text: nx.text, label: nx.label, href: href, onClick: nx.onClick, id: nx.id || 'page-next' }));
+    }
   }
   /* Match-status chip for the pazaryeri pages: "Trendyol 109/120 · Hepsiburada 97/120 eşleşti" → Ayarlar → Bağlantılar; warn when anything is unmatched. */
   function matchChip(mp) {
@@ -18,17 +28,20 @@
     });
     return h('a', { class: 'match-chip chip ' + (any ? 'warn' : 'pos'), href: '#/ayarlar?tab=baglantilar', title: 'Bağlantılar ve eşleştirme' }, parts.join(' · ') + ' eşleşti');
   }
-  /* items: [{k, v, s, rule, tone:'pos'|'neg'|'warn', id, href}] */
+  /* items: [{k, v, s, rule, tone:'pos'|'neg'|'warn', id, href}]; v5: a string s longer than KPI_SUB_MAX is shown as the value's title only */
+  var KPI_SUB_MAX = 32, META_MAX = 26;
   function kpis(items) {
     return h('div.kpis', null, items.map(function (it) {
+      var longS = typeof it.s === 'string' && it.s.length > KPI_SUB_MAX;   // v5: long sub-captions move to the value's tooltip
       var body = [h('div.card-cap.k', null, it.tone ? h('span', { class: 'dot ' + it.tone }) : null, it.k, it.rule ? info(it.rule) : null),
-        h('div.num-card.v', { id: it.id || null }, it.v), it.s ? h('div.s', null, it.s) : null];
+        h('div.num-card.v', { id: it.id || null, title: longS ? it.s : null }, it.v), it.s && !longS ? h('div.s', null, it.s) : null];
       return h('div.card.kpi-card', null, h('div.kpi', null, body));
     }));
   }
   function section(title, meta, right) {
     var sec = h('section.section');
-    sec.appendChild(h('div.section-head', null, h('h2', null, title), meta ? h('span.meta', null, meta) : null, right ? h('span.right', null, right) : null));
+    var longM = typeof meta === 'string' && meta.length > META_MAX;   // v5: long section captions move to the heading's tooltip
+    sec.appendChild(h('div.section-head', null, h('h2', { title: longM ? meta : null }, title), meta && !longM ? h('span.meta', null, meta) : null, right ? h('span.right', null, right) : null));
     return sec;
   }
   function skuCell(s, opts) {
@@ -126,11 +139,34 @@
   document.addEventListener('click', function (e) { if (openPop && !(e.target.closest && e.target.closest('.pop'))) openPop(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && openPop) openPop(true); });
   root.addEventListener('hashchange', function () { if (openPop) openPop(false); });
+  /* v5 "no paragraphs on screens": every explanatory p.note and every long cause chain (.chain, > FOLD_CHARS) is folded behind a
+     one-word disclosure ("Nasıl hesaplanır?" / "Neden?"). Nothing is deleted: the text, its i buttons and links stay inside the
+     <details>. Runs after each render and on later redraws (filters, tabs) through a MutationObserver set up in app.js. Rehber is the
+     long-text page by design and is left alone. */
+  var FOLD_CHARS = 90;
+  function foldNotes(container) {
+    if (!container || (container.getAttribute && container.getAttribute('data-page') === 'rehber')) return;
+    var els = container.querySelectorAll('p.note, .chain');
+    for (var i = 0; i < els.length; i++) {
+      var n = els[i];
+      if (n.closest('details.fold, .pop, .drawer, [data-nofold]')) continue;
+      var isNote = n.classList.contains('note');
+      if (!isNote && (n.textContent || '').length <= FOLD_CHARS) continue;
+      var d = h('details', { class: 'fold' + (isNote ? ' fold-note' : ' fold-chain') }, h('summary', null, isNote ? 'Nasıl hesaplanır?' : 'Neden?'));
+      n.parentNode.insertBefore(d, n); d.appendChild(n);
+    }
+  }
+  /* one short fix line for table cells: drop the trailing "(…)" reason and compress the price-or-cost sentence; the full text stays in title */
+  function shortFix(t) {
+    return String(t || '').replace(/\s*\([^)]*\)\s*$/, '')
+      .replace(/^Hedef için fiyat (\S+) olmalı ya da maliyet (\S+?)’\S* düşmeli$/, 'Fiyat $1 ya da maliyet $2')
+      .replace(/^(.{20,}?), .{40,}$/, '$1');   // > ~70 chars: keep the first clause
+  }
   var STATUS = { hedefte: ['Hedefte', 'pos'], 'yakın': ['Hedefe yakın', 'warn'], zararda: ['Zararda', 'neg'] };
   function targetChip(st) { var x = STATUS[st.status]; return h('span', { class: 'chip ' + x[1], 'data-target': st.status }, x[0]); }
   function empty(why, todo) { return h('div.empty', null, why + (todo ? ' ' + todo : '')); }
   function num(F, v, dec) { return h('span', null, F.num(v, dec)); }
   function tlCell(F, v, neg) { return h('span', { class: neg && v < -0.5 ? 'neg-text' : '' }, F.tl(v)); }
-  root.UI = { pageHead: pageHead, matchChip: matchChip, info: info, kpis: kpis, section: section, skuCell: skuCell, bandChip: bandChip, statusChip: statusChip, tabs: tabs, pills: pills,
+  root.UI = { pageHead: pageHead, foldNotes: foldNotes, shortFix: shortFix, matchChip: matchChip, info: info, kpis: kpis, section: section, skuCell: skuCell, bandChip: bandChip, statusChip: statusChip, tabs: tabs, pills: pills,
     limitedTable: limitedTable, table: table, pop: pop, targetChip: targetChip, STATUS: STATUS, download: download, empty: empty, num: num, tlCell: tlCell };
 })(typeof self !== 'undefined' ? self : this);

@@ -1,6 +1,7 @@
 /* Rehber — how to read the panel (#nasil), the girdi → çıktı chain from RULES.CAUSAL (#zincir), one paragraph per module from
    PERSONAS.CONFIG desc + ROUTES[].guide (#moduller), FAQ (#sss) and "Turu tekrar başlat" (#rehber-tour). No new rule text:
-   the chain and every rule link come from the registry. FAQ is exported (root.REHBER_FAQ / module.exports) for the tests. */
+   the chain and every rule link come from the registry. FAQ is exported (root.REHBER_FAQ / module.exports) for the tests.
+   v5: everything is bullets: guide paragraphs and FAQ answers are split into one bullet per sentence (bullets()). */
 (function (root) {
   var FAQ = [
     { q: 'Veri nereden geliyor?', a: 'Bu demo örnek veriyle çalışır. Her tablo SP-API’nin ilgili uç noktasının yanıt şeklinde üretildi; hangi uç nokta olduğu her kuralın “Kaynak” satırında ve her i düğmesinde yazar. Hiçbir yere istek gitmez.' },
@@ -10,9 +11,9 @@
     { q: 'Trendyol / Hepsiburada anahtarım saklanıyor mu?', a: 'Hayır. Demo bağlantı ekranı anahtarı ve şifreyi hiç saklamaz; yalnızca satıcı veya mağaza kimliği ile bağlanma tarihi oturum süresince tutulur. Sekmeyi kapatınca silinir.' },
     { q: 'Rakip satıcının adı nasıl bulunuyor?', a: 'SP-API rakipleri yalnızca satıcı kimliğiyle verir. Mağaza adı, Amazon.com.tr’deki herkese açık satıcı profil sayfasından okunur; bu demoda örnek veridir. Profili olmayan rakipte “ad bulunamadı” yazar.', rule: 'BB-07' },
     { q: 'AI ne yapar, ne yapmaz?', a: 'Opsiyoneldir ve kendi anahtarınla çalışır. Ekrandaki rakamları ve kuralları sana anlatır, soru cevaplar. Rakam üretmez, kural değiştirmez; her sayı kural motorundan gelir.' },
-    { q: 'Kurulumu nasıl değiştiririm?', a: 'Üstteki “Kurulumu değiştir” düğmesi altı adımın özetini açar; her adımın yanındaki “Düzenle” o adıma götürür. Atladığın adımlar Özet’te gri satır olarak bekler.' },
+    { q: 'Kurulumu nasıl değiştiririm?', a: 'Üstteki “Kurulumu değiştir” düğmesi altı adımın özetini açar; her adımın yanındaki “Düzenle” o adıma götürür. Atladığın adımlar Özet’te “Sonraki adım” olarak bekler.' },
     { q: 'Modülleri nasıl açıp kapatırım?', a: 'Üstteki “Modüller” düğmesinden. Anketi tekrar yaparsan sana uyan modüller seçilir; tek tek açıp kapatabilirsin. Özet, P&L, Simülatör ve Kurallar her zaman açıktır.' },
-    { q: 'Neden koyu görünüm?', a: 'Panel tek bir görünümle gelir: siyah zemin, büyük rakamlar, ince çizgiler. Renk yalnızca puanlanan şeylerde anlam taşır: yeşil sağlıklı, sarı izle, kırmızı aksiyon gerekli; mavi bağlantı ve düğmedir.' },
+    { q: 'Açık mı koyu mu?', a: 'Varsayılan açık tema. Üstteki Açık | Koyu düğmesiyle değiştirirsin; seçim bu tarayıcıda kalır. Renk yalnızca puanlanan şeylerde anlam taşır: yeşil sağlıklı, sarı izle, kırmızı aksiyon gerekli.' },
     { q: 'Metrik etkisi ne gösterir?', a: 'Son 90 günün günlük serisini: ciro, adet, oturum, dönüşüm, buy box, seçki, deal ve reklam. Olay işaretleri hangi gün ne olduğunu, köprü ciro farkının adetten mi fiyattan mı geldiğini, korelasyon matrisi metriklerin birlikte hareketini gösterir; nedensellik değil.', rule: 'MET-03' }
   ];
   var ZONES = [['pos', 'Sağlıklı', 'hedefte veya eşiğin iyi tarafında; bir şey yapman gerekmez'], ['warn', 'İzle', 'hedefe yakın; küçük bir düzeltme yeter'], ['neg', 'Aksiyon gerekli', 'eşiğin kötü tarafında; satırda ne yapman gerektiği yazar']];
@@ -25,9 +26,12 @@
       return out;
     }, []);
   }
+  /* 'A. B; C.' → ['A.', 'B;', 'C.'] → one <li> per sentence */
+  function sentences(t) { return String(t || '').split(/(?<=[.;:])\s+(?=[A-ZÇĞİÖŞÜ“0-9])/).filter(Boolean); }
+  function bullets(h, t, extra) { return h('ul.guide-bullets', null, sentences(t).map(function (x) { return h('li', null, x); }), extra ? h('li', null, extra) : null); }
   function render(el, ctx) {
     var h = root.DOM.h, U = root.UI, R = ctx.R, F = ctx.F, P = ctx.P, PS = root.PERSONAS.CONFIG.modules, ROUTES = root.NAV.ROUTES;
-    U.pageHead(el, { title: 'Rehber', what: 'Paneli nasıl okuyacağın, hangi girdinin hangi çıktıyı değiştirdiği ve her modülün ne yaptığı. Tek sayfa; takıldığında buraya dön.',
+    U.pageHead(el, { title: 'Rehber',
       range: F.date(P.TODAY) + ' · anlık', right: h('button.btn', { type: 'button', id: 'rehber-tour', onclick: function () {
         try { root.localStorage.removeItem('spdemo.tour.v1'); } catch (e) {}
         ctx.go('#/ozet');
@@ -40,16 +44,27 @@
     nasil.appendChild(h('div.card', null,
       h('div.card-cap', null, 'Renkler yalnızca puanlanan şeylerde'),
       h('ul.guide-list', null, ZONES.map(function (z) { return h('li', null, h('span', { class: 'chip ' + z[0] }, z[1]), h('span', null, z[2] + '.')); })),
-      h('p.faint.small', null, 'Mavi renk yalnızca bağlantı ve aksiyon düğmelerindedir; bir durumu anlatmaz.')));
+      h('p.faint.small', null, 'Mavi yalnızca bağlantı ve düğmedir.')));
     nasil.appendChild(h('div.card', null,
       h('div.card-cap', null, 'Her rakamın yanındaki i'),
-      h('p', null, 'Rakamın yanındaki yuvarlak ', U.info('PNL-13'), ' düğmesi o rakamın ne olduğunu, hangi SP-API uç noktasından geldiğini ve eşiğini bir cümleyle söyler; “Kuralın tamamı” bağlantısı formülün yazdığı ',
-        h('a', { href: '#/kurallar' }, 'Kurallar'), ' sayfasına götürür. Klavyeyle: Tab ile düğmeye gel, Enter aç, Esc kapat.'),
-      h('p', null, '“Örnek veri” etiketi bu demoda her kaynağın önünde durur: rakam gerçek bir hesaptan değil, dokümandaki yanıt şeklinde üretilmiş örnek veriden gelir.')));
+      h('ul.guide-bullets', null,
+        h('li', null, 'Yuvarlak ', U.info('PNL-13'), ' rakamın ne olduğunu ve nereden geldiğini söyler.'),
+        h('li', null, '“Kuralın tamamı” formülü ', h('a', { href: '#/kurallar' }, 'Kurallar'), ' sayfasında açar.'),
+        h('li', null, 'Klavye: Tab ile gel, Enter aç, Esc kapat.'),
+        h('li', null, '“Örnek veri”: rakamlar dokümandaki yanıt şeklinde üretildi.'))));
     nasil.appendChild(h('div.card', null,
       h('div.card-cap', null, 'Tarih çipi'),
-      h('p', null, 'Her sayfanın başındaki çip hangi dönemi okuduğunu söyler: ', h('span.range-chip', null, F.monthName(P.MONTH) + ' · son tam ay'), ' aylık rakamlar için, ',
-        h('span.range-chip', null, F.date(P.TODAY) + ' · anlık'), ' stok, listing ve pazaryeri gibi anlık kesitler için. Özet son tam ayı bir önceki ayla karşılaştırır.')));
+      h('ul.guide-bullets', null,
+        h('li', null, h('span.range-chip', null, F.monthName(P.MONTH) + ' · son tam ay'), ' aylık rakamlar.'),
+        h('li', null, h('span.range-chip', null, F.date(P.TODAY) + ' · anlık'), ' stok, listing, pazaryeri.'),
+        h('li', null, 'Özet son tam ayı önceki ayla karşılaştırır.'))));
+    nasil.appendChild(h('div.card', null,
+      h('div.card-cap', null, 'Her sayfada'),
+      h('ul.guide-bullets', null,
+        h('li', null, 'Başlık ve tek satır: sayfa ne anlatıyor.'),
+        h('li', null, 'Büyük rakamlar: tıklanınca listeyi süzer.'),
+        h('li', null, '“Sonraki adım”: yapılacak tek iş, tek düğme.'),
+        h('li', null, '“Nasıl hesaplanır?”: açıklama, tıklayınca açılır.'))));
     el.appendChild(nasil);
     // ---------- #zincir (RULES.CAUSAL, no new text)
     var zincir = h('section.section.guide-sec', { id: 'zincir' }, h('div.section-head', null, h('h2', null, 'Girdi → çıktı zinciri'), h('span.meta', null, 'ciro bir çıktıdır; sen yalnızca girdileri değiştirebilirsin')));
@@ -72,18 +87,18 @@
       var cfg = PS[r.id], on = root.MODULES.isEnabled(r.id);
       card.appendChild(h('div.guide-mod', { 'data-module': r.id },
         h('div.t', null, on ? h('a', { href: '#/' + r.id }, r.label) : h('span', null, r.label), on ? null : h('span.chip', null, 'şu an kapalı')),
-        h('div', null, cfg && cfg.desc ? h('p.d', null, cfg.desc) : null, h('p', null, r.guide || ''))));
+        h('div', null, cfg && cfg.desc ? h('p.d', null, cfg.desc) : null, bullets(h, r.guide || ''))));
     });
     mods.appendChild(card);
     el.appendChild(mods);
     // ---------- #sss
     var sss = h('section.section.guide-sec', { id: 'sss' }, h('div.section-head', null, h('h2', null, 'Sık sorulanlar')));
     sss.appendChild(h('div.card', null, h('dl.guide-faq', null, FAQ.map(function (f) {
-      return [h('dt', null, f.q), h('dd', null, f.a, f.rule ? [' ', h('a', { href: '#/kurallar#' + f.rule }, 'Kural ' + f.rule)] : null)];
+      return [h('dt', null, f.q), h('dd', null, bullets(h, f.a, f.rule ? h('a', { href: '#/kurallar#' + f.rule }, 'Kural ' + f.rule) : null))];
     }))));
     el.appendChild(sss);
   }
-  var X = { FAQ: FAQ, expandIds: expandIds };
+  var X = { FAQ: FAQ, expandIds: expandIds, sentences: sentences };
   if (typeof module === 'object' && module.exports) module.exports = X;
   else { root.REHBER_FAQ = FAQ; root.REHBER = X; root.PAGES = root.PAGES || {}; root.PAGES.rehber = { render: render }; }
 })(typeof self !== 'undefined' ? self : this);

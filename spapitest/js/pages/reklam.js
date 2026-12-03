@@ -14,8 +14,8 @@
       { k: 'Kaydırma fırsatı', v: F.tl(A.shiftSales), s: 'ek reklam satışı, ≈ ' + F.num(A.shiftUnits, 0) + ' adet', rule: 'ADS-07', tone: 'pos' }
     ]));
     // budget shift
-    var s0 = U.section('Bütçeyi nereye kaydırmalısın?', 'boşa giden bütçe verimli ürünlere', qm('ADS-07'));
-    s0.appendChild(h('div.card', null, root.DOM.chain(['Boşa giden ' + F.tl(A.wasted) + ' (kutu rakipte, stok bitiyor, Prime yok, listing bastırılmış, sayfa satmıyor)',
+    var s0 = U.section('Bütçeyi nereye kaydırmalısın?', null, qm('ADS-07'));
+    s0.appendChild(h('div.card', null, h('div.shift-line', { id: 'ads-shift-line' }, F.tl(A.wasted) + ' boşa gidiyor → ' + A.effCount + ' verimli ürüne kaydır: ≈ ' + F.tl(A.shiftSales) + ' satış.'), root.DOM.chain(['Boşa giden ' + F.tl(A.wasted) + ' (kutu rakipte, stok bitiyor, Prime yok, listing bastırılmış, sayfa satmıyor)',
       'verimli kovada ' + A.effCount + ' ürün: kutu sende, Prime, stok ' + P.COVER_AMBER_LOW + '+ gün, dönüşüm medyanın üstünde',
       'bu kovanın ROAS’ı ' + F.num(A.effRoas, 1),
       'aynı bütçe tahmini ' + F.tl(A.shiftSales) + ' satış, ≈ ' + F.num(A.shiftUnits, 0) + ' adet']),
@@ -31,7 +31,7 @@
         { k: 'SB satışı', v: F.tl(SB.sales), s: 'ROAS ' + F.num(SB.roas, 1), rule: 'ADS-09' },
         { k: 'Markaya yeni müşteri', v: F.tl(SB.ntbSales), s: 'satışın ' + F.pct(SB.sales ? SB.ntbSales / SB.sales : 0, 0) + '’i ilk kez ' + SB.brand + ' aldı', rule: 'ADS-09' }
       ]), h('div.card', { style: 'margin-top:16px' }, U.table([
-        { key: 'n', label: 'Kampanya', cell: function (r) { return h('div', null, h('div', { style: 'font-weight:500' }, r.name), h('div.faint.small', null, 'arama başı görünürlük ' + F.pct(r.tos, 0))); } },
+        { key: 'n', label: 'Kampanya', cell: function (r) { return h('div', null, h('div', { style: 'font-weight:500' }, r.name), h('div.faint.small', null, 'görünürlük ' + F.pct(r.tos, 0))); } },
         { key: 'i', label: 'Gösterim', right: true, cell: function (r) { return F.num(r.impressions); } },
         { key: 'c', label: 'Tıklama', right: true, cell: function (r) { return h('span', null, F.num(r.clicks), h('div.faint.small', null, 'CTR ' + F.pct(r.ctr, 2))); } },
         { key: 'cost', label: 'Harcama', right: true, cell: function (r) { return F.tl(r.cost); } },
@@ -46,8 +46,7 @@
     var s1 = U.section('Boşa giden reklam, kurala göre', 'bir ürün öncelik sırasıyla tek kurala atanır', qm('ADS-07'));
     var groups = A.groups;
     s1.appendChild(h('div.card', null, U.table([
-      { key: 'r', label: 'Durum', cell: function (g) { return h('div', null, h('div', { style: 'font-weight:600' }, g.text.name), h('a.faint.small', { href: '#/kurallar#' + g.rule }, g.rule)); } },
-      { key: 'w', label: 'Neden', cell: function (g) { return h('span.muted', null, g.text.why); } },
+      { key: 'r', label: 'Durum', cell: function (g) { return h('div', { title: g.text.why }, h('div', { style: 'font-weight:600' }, g.text.name), h('a.faint.small', { href: '#/kurallar#' + g.rule }, g.rule)); } },
       { key: 'a', label: 'Aksiyon', cell: function (g) { return g.text.act; } },
       { key: 'n', label: 'Ürün', right: true, cell: function (g) { return F.num(g.rows.length); } },
       { key: 's', label: 'Harcama', right: true, cell: function (g) { return F.tl(g.spend); } },
@@ -63,11 +62,9 @@
     var cols = [
       { key: 'sku', label: 'Ürün', sort: function (r) { return r.sku; }, cell: function (r) { return U.skuCell(r.s, { sim: r.rule === 'ADS-01' }); } },
       { key: 'rule', label: 'Kural', sort: function (r) { return P.ADS_PRIORITY.indexOf(r.rule); }, cell: function (r) { return h('div', null, h('div', null, E.ADS_TEXT[r.rule].name), h('a.faint.small', { href: '#/kurallar#' + r.rule }, r.rule)); } },
-      { key: 'act', label: 'Aksiyon', cell: function (r) { return h('span.muted', null, E.ADS_TEXT[r.rule].act); } },
+      { key: 'act', label: 'Aksiyon', cell: function (r) { return h('span.muted', { style: 'display:block;min-width:150px' }, E.ADS_TEXT[r.rule].act); } },
       { key: 'bb', label: 'Kutu', right: true, sort: function (r) { return r.bb; }, cell: function (r) { return h('span', { class: r.bb < P.BB_LOST_THRESHOLD ? 'neg-text' : '' }, F.pct(r.bb, 0)); } },
       { key: 'c', label: 'Stok günü', right: true, sort: function (r) { return r.cover === null ? 1e9 : r.cover; }, cell: function (r) { return U.bandChip(E.coverBand(r.cover, P), r.cover, F); } },
-      { key: 'ctr', label: 'CTR', right: true, sort: function (r) { return r.ctr; }, cell: function (r) { return F.pct(r.ctr, 2); } },
-      { key: 'acvr', label: 'Reklam dönüşümü', right: true, sort: function (r) { return r.adsCvr; }, cell: function (r) { return F.pct(r.adsCvr, 1); } },
       { key: 'cost', label: 'Harcama', right: true, sort: function (r) { return r.cost; }, cell: function (r) { return F.tl(r.cost); } },
       { key: 'w', label: 'Boşa', right: true, sort: function (r) { return r.wasted; }, cell: function (r) { return h('span', { style: 'font-weight:600' }, F.tl(r.wasted)); } },
       { key: 'sh', label: 'Kaydırırsan', right: true, sort: function (r) { return r.rule === 'ADS-05' ? -1 : r.shiftSales; }, cell: function (r) {

@@ -180,7 +180,28 @@
     var how = m.byHow || { barcode: 0, sku: 0, manual: 0 };
     return m.matched + ' / ' + m.total + ' ürün eşleşti (barkod ' + how.barcode + ', SKU ' + how.sku + (how.manual ? ', elle ' + how.manual : '') + ')';
   }
-  var X = { PLATFORMS: PLATFORMS, LABEL: LABEL, index: index, match: match, unit: unit, build: build, MAP_KEY: MAP_KEY, CONN_KEY: CONN_KEY,
+  /* Özet comparison strip (v5): one row per question, one column per channel (Amazon first), the winning channel per row.
+     price  = matched products where the channel is the cheapest (PZR-03); same-price products (within PARITY_EQUAL_TOL) count for nobody
+     stock  = units on hand over the matched products (PZR-04 inputs)
+     margin = mean unit net margin % over the matched products (PZR-06; same as the Kârlılık page KPI)
+     flagged = products where Amazon is above the cheapest other channel by more than PARITY_FLAG_PCT (PZR-02). */
+  function strip(mp) {
+    var chans = ['amazon'].concat(mp.platforms || []), rows = mp.rows || [];
+    var price = {}, stock = {};
+    chans.forEach(function (p) { price[p] = 0; stock[p] = 0; });
+    rows.forEach(function (r) {
+      if (r.parity && !r.parity.equal && price[r.parity.cheapest] !== undefined) price[r.parity.cheapest]++;
+      stock.amazon += r.s.stock;
+      (mp.platforms || []).forEach(function (p) { if (r.platforms[p]) stock[p] += r.platforms[p].stock; });
+    });
+    var margin = {}; chans.forEach(function (p) { margin[p] = mp.avgMargin ? (mp.avgMargin[p] === undefined ? null : mp.avgMargin[p]) : null; });
+    function win(vals) { var best = null; chans.forEach(function (p) { if (vals[p] !== null && (best === null || vals[p] > vals[best])) best = p; }); return best; }
+    return { channels: chans, n: rows.length, flagged: (mp.flagged || []).length, equal: (mp.equal || []).length,
+      rows: [{ key: 'price', values: price, win: win(price), ruleId: 'PZR-03', href: '#/pazarfiyat' },
+        { key: 'stock', values: stock, win: win(stock), ruleId: 'PZR-04', href: '#/pazarstok' },
+        { key: 'margin', values: margin, win: win(margin), ruleId: 'PZR-06', href: '#/pazarkar' }] };
+  }
+  var X = { PLATFORMS: PLATFORMS, LABEL: LABEL, index: index, match: match, unit: unit, build: build, strip: strip, MAP_KEY: MAP_KEY, CONN_KEY: CONN_KEY,
     loadMap: loadMap, saveMap: saveMap, setMap: setMap, loadConn: loadConn, saveConn: saveConn, summaryText: summaryText };
   if (typeof module === 'object' && module.exports) module.exports = X; else root.MARKETPLACES = X;
 })(typeof self !== 'undefined' ? self : this);

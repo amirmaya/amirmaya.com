@@ -33,7 +33,8 @@
     el.appendChild(h('div.setup-page', { id: 'setup-overview' },
       h('div.card-cap', null, 'Kurulum', h('span.right', null, prog.done + '/' + prog.total + ' tamam')),
       h('h1', { style: 'margin-top:12px' }, 'Kurulumu değiştir'),
-      h('p.muted', { style: 'margin-top:8px' }, 'Her adımı tek tek açıp düzeltebilirsin. Atlanan adımlar Özet’te gri satır olarak durur; “Gerekmiyor” olanlar anketteki seçimine göre kapalı.' + (S.applicable(state, 'pazar') && S.stepDone(state, 'pazar') && connMissing(ctx).length ? ' Pazaryeri bağlantısı yalnızca sekme açıkken tutulur; sekmeyi kapattığın için yeniden bağlaman gerekir.' : '')),
+      h('p.v5-line', null, 'Bir adımı aç, düzelt, geri dön.'),
+      S.applicable(state, 'pazar') && S.stepDone(state, 'pazar') && connMissing(ctx).length ? h('p.v5-line', null, 'Sekme kapandı; pazaryerini yeniden bağla.') : null,
       h('div.card.setup-rows', { style: 'margin-top:24px' }, S.STEPS.map(function (s, i) {
         return h('div.setup-row', { 'data-step': s.id }, h('span.setup-n', null, String(i + 1)), h('span.setup-row-t', null, s.label),
           statusChip(state, s.id, ctx), h('a.btn', { href: '#/kurulum?step=' + s.id, 'data-edit': s.id }, 'Düzenle'));
@@ -74,10 +75,11 @@
   STEP.welcome = function (ctx, state, body, k) {
     var n = ctx.model.list.length, P = ctx.P;
     body.appendChild(h('h1', null, 'Hoş geldin'));
-    body.appendChild(h('div.setup-lines', null,
-      h('p', null, 'Amazon hesabını bağlayınca ' + n + ' ürününün kârını, stoğunu ve kutusunu tek ekranda görürsün.'),
-      h('p', null, 'Üç soruyla sana uyan modülleri açarım; istediğini sonra kapatırsın.'),
-      h('p', null, 'Trendyol veya Hepsiburada’da da satıyorsan fiyat, stok ve kârı yan yana koyarım.')));
+    body.appendChild(h('p.v5-line', null, '3 adımda kur, hepsi tek ekranda.'));
+    body.appendChild(h('ul.welcome-list', null,
+      h('li', null, h('span.welcome-n', null, '1'), h('span', null, 'Amazon’u bağla')),
+      h('li', null, h('span.welcome-n', null, '2'), h('span', null, 'Trendyol / Hepsiburada’yı ekle')),
+      h('li', null, h('span.welcome-n', null, '3'), h('span', null, 'Kâr, stok, fiyat yan yana'))));
     body.appendChild(h('div.setup-actions', null,
       h('button.btn.primary', { type: 'button', id: 'setup-start', onclick: function () {
         if (state.step === 'welcome') S.next(state);
@@ -88,8 +90,12 @@
         root.PERSONAS.save(ls(), persona); root.ONBOARDING.apply(persona);
         root.MARKETPLACES.saveConn(sess(), { trendyol: { id: 'demo', at: P.TODAY }, hepsiburada: { id: 'demo', at: P.TODAY } });
         S.demoFill(state, P.TODAY, n); k.save(); ctx.go('#/ozet');
-      } }, 'Örnek satıcı ile dene')));
-    body.appendChild(h('p.faint.small', { style: 'margin-top:16px' }, 'Örnek satıcı: kendi markası ve başka markalar, FBA + Seller Flex + kendi kargo, Amazon + Trendyol + Hepsiburada; her adım dolu gelir.'));
+      } }, 'Örnek satıcı ile dene'),
+      h('span.spacer'),
+      h('button.btn.link', { type: 'button', id: 'setup-skip-all', title: 'Kurulumu sonra bitir; Özet eksik adımları gösterir', onclick: function () {
+        if (state.step === 'welcome') S.next(state);
+        S.finish(state, P.TODAY); k.save(); ctx.go('#/ozet');
+      } }, 'Şimdilik atla')));
   };
   // ---------------------------------------------------------------- 2 Amazon bağla
   STEP.amazon = function (ctx, state, body, k) {
@@ -98,10 +104,10 @@
     function statusText() { return ok() ? 'Bağlandı, ' + F.num(state.amazon.products || n) + ' ürün bulundu' : ''; }
     var status = h('div.setup-status', { id: 'setup-amazon-status', 'data-ok': ok() ? '1' : '0' }, statusText());
     body.appendChild(h('h1', null, 'Amazon hesabını bağla'));
-    body.appendChild(h('div.setup-lines', null,
-      h('p', null, 'Gerçek üründe bu düğme seni Seller Central’a götürür; sen izin verirsin, panel yalnızca okuma yetkisi alır.'),
-      h('p', null, 'Okunanlar: listingler, satış ve trafik raporları, ücretler, stok, buy box teklifleri, reklam raporları. Fiyat ve stok değiştirilmez.'),
-      h('p', null, 'Demo’da örnek hesap bağlanır; hiçbir yere istek gitmez.')));
+    body.appendChild(h('ul.setup-bullets', null,
+      h('li', null, 'Yalnızca okuma izni; fiyat ve stok değişmez.'),
+      h('li', null, 'Satış, stok, ücret, buy box ve reklam okunur.'),
+      h('li', null, 'Demo: örnek hesap, hiçbir yere istek gitmez.')));
     var btn = h('button.btn.primary', { type: 'button', id: 'setup-authorize', onclick: function () {
       btn.disabled = true; status.textContent = 'Bağlanıyor…'; status.dataset.ok = '0';
       setTimeout(function () {
@@ -126,7 +132,7 @@
     var MP = root.MARKETPLACES, plats = ctx.platforms();
     function allOn() { var conn = MP.loadConn(sess()); return plats.every(function (p) { return !!conn[p]; }); }
     body.appendChild(h('h1', null, 'Pazaryerini bağla'));
-    body.appendChild(h('p.muted', { style: 'margin-top:8px' }, plats.map(L).join(' ve ') + ' mağazanı bağla; aynı ürünler barkodla, barkod yoksa ürün kodunla eşleşir. Bu bir demo: alanlar sahte, girdiğin hiçbir şey saklanmaz ve hiçbir yere gönderilmez.'));
+    body.appendChild(h('p.v5-line', null, plats.map(L).join(' ve ') + ' mağazanı bağla. Demo: hiçbir şey saklanmaz.'));
     body.appendChild(root.PAZAR.connWarning());
     body.appendChild(h('div.grid.conn-grid', null, plats.map(function (p) { return root.PAZAR.connCard(ctx, p, function () { next.disabled = !allOn(); }); })));
     var next = k.frame({ nextDisabled: !allOn(), hint: 'bağlamadan geçersen karşılaştırmalar örnek veriyle çalışır',
@@ -137,7 +143,7 @@
   STEP.eslestir = function (ctx, state, body, k) {
     var MP = root.MARKETPLACES, mp = ctx.mp();
     body.appendChild(h('h1', null, 'Ürün eşleştirme'));
-    body.appendChild(h('p.muted', { style: 'margin-top:8px' }, 'Amazon ürünlerini barkod ve ürün koduyla otomatik eşleştirdim. Eşleşen ürünler fiyat, stok ve kâr karşılaştırmasına girer.'));
+    body.appendChild(h('p.v5-line', null, 'Ürünler barkod ve ürün koduyla eşleşti.'));
     var list = h('div.setup-lines', { id: 'setup-match', style: 'margin-top:24px' });
     mp.platforms.forEach(function (p) {
       list.appendChild(h('p', { 'data-plat': p }, h('span.chip.plat', { 'data-plat': p }, L(p)), ' ', h('b', null, MP.summaryText(mp.match[p]))));
@@ -153,7 +159,7 @@
   STEP.maliyet = function (ctx, state, body, k) {
     var I = root.INPUTS, F = ctx.F, P = ctx.P, draft = I.clone(ctx.inputs), know = null;
     body.appendChild(h('h1', null, 'Maliyetlerim'));
-    body.appendChild(h('p.muted', { style: 'margin-top:8px' }, 'Amazon ürün maliyetini bilmez; kârı doğru görmek için sen söylersin. Ürün ürün girişi sonra Maliyetlerim’den yapılır.'));
+    body.appendChild(h('p.v5-line', null, 'Amazon ürün maliyetini bilmez; sen söyle.'));
     var pctIn = h('input', { type: 'number', id: 'setup-cogs-pct', min: 0, max: 95, step: 1, value: Math.round(draft.defaultCogsPct * 100), 'aria-label': 'Ortalama ürün maliyeti %',
       oninput: function () { I.setDefaultCogsPct(draft, (+pctIn.value || 0) / 100); } });
     var pctBox = h('div.setup-q', { id: 'setup-cogs-box', hidden: true }, h('p', null, 'Ortalama ürün maliyeti, KDV hariç satış fiyatının yüzde kaçı?'),
@@ -171,7 +177,7 @@
     var tgt = h('input', { type: 'range', id: 'setup-target', min: 0, max: 50, step: 1, value: Math.round(draft.targetMargin * 100), 'aria-label': 'Hedef net kâr %',
       oninput: function () { I.setRate(draft, 'targetMargin', (+tgt.value || 0) / 100, 0.9); tgtTxt.textContent = '%' + F.num(draft.targetMargin * 100, 0); } });
     body.appendChild(h('div.setup-q', null, h('p', null, 'Her üründen en az yüzde kaç net kâr istiyorsun? ', tgtTxt), tgt,
-      h('p.faint.small', null, 'Hedefin altındaki ürünler Özet’te ve Ürün marjı’nda sarı/kırmızı görünür.')));
+      h('p.faint.small', null, 'Altındakiler sarı/kırmızı görünür.')));
     k.frame({ nextLabel: 'Kaydet ve paneli aç',
       onSkip: function () { S.skip(state, 'maliyet'); S.finish(state, P.TODAY); k.save(); ctx.go('#/ozet'); },
       onNext: function () { S.complete(state, 'maliyet'); S.finish(state, P.TODAY); k.save(); ctx.go('#/ozet'); ctx.saveInputs(draft); } });

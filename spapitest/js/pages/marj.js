@@ -9,7 +9,8 @@
     var wSales = sum(sold, function (r) { return r.units * (r.um.customerPrice - r.um.kdv); });
     var wMargin = wSales ? sum(sold, function (r) { return r.units * r.um.margin; }) / wSales : 0;
     U.pageHead(el, { title: 'Ürün marjı', what: 'Her ürün için bir satıştan elinde kalan: fiyattan KDV, Amazon komisyonu, FBA ücreti veya kendi kargon, ürün maliyeti, adet başı reklam, iade karşılığı ve stopaj düşülür. Hedefin altındaki ürüne ne yapman gerektiği yazar.',
-      range: F.monthName(P.MONTH) + ' · son tam ay', ruleId: 'MRJ-02', right: h('button.btn', { type: 'button', onclick: function () { ctx.openInputs(); } }, 'Maliyetlerim') });
+      range: F.monthName(P.MONTH) + ' · son tam ay', ruleId: 'MRJ-02',
+      next: defaults ? { text: defaults + ' üründe maliyet tahmini; kendininkini gir.', label: 'Maliyetlerim', onClick: function () { ctx.openInputs(); } } : (neg.length ? null : { text: 'Zararda ürün yok; hedefe yakınları iyileştir.', label: 'Hedefe yakın', href: '#/marj?f=yakin' }), right: h('button.btn', { type: 'button', onclick: function () { ctx.openInputs(); } }, 'Maliyetlerim') });
     var T = model.inputs.targetMargin, tc = { hedefte: 0, 'yakın': 0, zararda: 0 };
     rows.forEach(function (r) { tc[r.target.status]++; });
     var tNum = h('input', { type: 'number', id: 'marj-target', min: 0, max: 90, step: 1, value: Math.round(T * 100), 'aria-label': 'Hedef net kâr %' });
@@ -20,20 +21,19 @@
     tNum.addEventListener('change', function () { if (tNum.value !== '') saveT(+tNum.value); });
     el.appendChild(h('div.card.target-card', { id: 'marj-target-card' },
       h('div.row', { style: 'flex-wrap:wrap;gap:16px' }, h('div', null, h('div.in-sentence', null, 'Her üründen en az %', tNum, ' net kâr istiyorum.'),
-        h('div.faint.small', { style: 'margin-top:4px' }, 'Net kâr = bütün kesintilerden sonra kalan, KDV hariç fiyata göre. ', qm('MRJ-04'))),
+        null), qm('MRJ-04'),
         h('span.spacer'), h('div.slider', { style: 'width:260px' }, tRange)),
       h('div.row', { style: 'margin-top:14px;gap:24px;flex-wrap:wrap' },
-        h('span', null, U.targetChip({ status: 'hedefte' }), h('b', { style: 'margin-left:8px' }, String(tc.hedefte)), h('span.muted', null, ' ürün hedefte')),
-        h('span', null, U.targetChip({ status: 'yakın' }), h('b', { style: 'margin-left:8px' }, String(tc['yakın'])), h('span.muted', null, ' ürün kâr ediyor ama hedefin altında')),
-        h('span', null, U.targetChip({ status: 'zararda' }), h('b', { style: 'margin-left:8px' }, String(tc.zararda)), h('span.muted', null, ' ürün zararda')))));
+        h('span', null, U.targetChip({ status: 'hedefte' }), h('b', { style: 'margin-left:8px' }, String(tc.hedefte)), h('span.muted', null, ' hedefte')),
+        h('span', null, U.targetChip({ status: 'yakın' }), h('b', { style: 'margin-left:8px' }, String(tc['yakın'])), h('span.muted', null, ' hedefe yakın')),
+        h('span', null, U.targetChip({ status: 'zararda' }), h('b', { style: 'margin-left:8px' }, String(tc.zararda)), h('span.muted', null, ' zararda')))));
     el.appendChild(h('div', { style: 'height:16px' }));
     el.appendChild(U.kpis([
-      { k: 'Zararına satılan ürün', v: String(neg.length), s: 'aylık zarar ' + F.tl(sum(neg, function (r) { return -r.monthly; })), rule: 'MRJ-02', tone: neg.length ? 'neg' : null },
-      { k: 'Deal fiyatında zarara dönen', v: String(dneg.length), s: 'liste fiyatında kârlı, deal fiyatında eksi', rule: 'MRJ-03', tone: dneg.length ? 'warn' : null },
-      { k: 'Ortalama birim marj', v: F.pct(wMargin), s: 'satış ağırlıklı, KDV hariç fiyata göre', rule: 'MRJ-01' },
-      { k: 'Varsayılan maliyetli ürün', v: String(defaults), s: h('button.btn.link', { type: 'button', onclick: function () { ctx.openInputs(); } }, 'kendi maliyetini gir') }
+      { k: 'Zararına satılan ürün', v: String(neg.length), s: F.tl(sum(neg, function (r) { return -r.monthly; })) + ' / ay', rule: 'MRJ-02', tone: neg.length ? 'neg' : null },
+      { k: 'Deal fiyatında zarara dönen', v: String(dneg.length), rule: 'MRJ-03', tone: dneg.length ? 'warn' : null },
+      { k: 'Ortalama birim marj', v: F.pct(wMargin), rule: 'MRJ-01' },
+      { k: 'Varsayılan maliyetli ürün', v: String(defaults), s: h('button.btn.link', { type: 'button', onclick: function () { ctx.openInputs(); } }, 'maliyet gir') }
     ]));
-    if (defaults) el.appendChild(h('div.info', { style: 'margin-top:16px' }, h('span.dot'), h('span', null, 'Amazon ürün maliyetini bilmez. ' + defaults + ' üründe varsayılan kullanılıyor: KDV hariç fiyatın ' + F.pct(ctx.inputs.defaultCogsPct, 0) + '’i.')));
     var f = ['neg', 'deal', 'yakin', 'hedefte'].indexOf(route.query.f) >= 0 ? route.query.f : 'all';
     var selected = (neg[0] || dneg[0] || sold[0]).sku;
     var detail = h('div'), listHolder = h('div');
@@ -75,26 +75,21 @@
       var cols = [
         { key: 'sku', label: 'Ürün', sort: function (r) { return r.sku; }, cell: function (r) {
           return h('div.sku-cell', null, h('button.btn.link', { type: 'button', onclick: function () { selected = r.sku; drawDetail(); detail.scrollIntoView({ block: 'start' }); } }, E.shortTitle(r.s)),
-            h('div.faint.small', null, r.sku + ' · ' + r.channel)); } },
-        { key: 'price', label: 'Fiyat', right: true, sort: function (r) { return r.um.customerPrice; }, cell: function (r) { return h('span', null, F.tl(r.um.customerPrice), h('div.faint.small', null, 'KDV ' + F.tl(r.um.kdv)), h('div.faint.small', null, 'başa baş ' + (r.breakEven ? F.tl(Math.ceil(r.breakEven)) : '—'))); } },
-        { key: 'com', label: 'Komisyon', right: true, sort: function (r) { return r.um.commission; }, cell: function (r) { return h('span', null, F.tl(-r.um.commission), h('div.faint.small', null, F.pct(r.um.commissionRate))); } },
-        { key: 'ful', label: 'FBA / kargo', right: true, sort: function (r) { return r.um.fulfil; }, cell: function (r) { return F.tl(-r.um.fulfil); } },
-        { key: 'cogs', label: 'Ürün maliyeti', right: true, sort: function (r) { return r.um.cogs; }, cell: function (r) { return h('span', null, F.tl(-r.um.cogs), h('div.faint.small', null, r.um.cogsSource)); } },
-        { key: 'ads', label: 'Reklam/adet', right: true, sort: function (r) { return r.um.adsPerUnit; }, cell: function (r) { return F.tl(-r.um.adsPerUnit); } },
-        { key: 'ret', label: 'İade, vergi', right: true, cell: function (r) { return h('span', null, F.tl(-r.um.returnProvision - r.um.stopaj + r.um.kdvBack), h('div.faint.small', null, 'iade ' + F.tl(-r.um.returnProvision))); } },
+            h('div.faint.small', null, r.sku)); } },
+        { key: 'price', label: 'Fiyat', right: true, sort: function (r) { return r.um.customerPrice; }, cell: function (r) { return h('span', { title: 'başa baş ' + (r.breakEven ? F.tl(Math.ceil(r.breakEven)) : '—') }, F.tl(r.um.customerPrice)); } },
         { key: 'm', label: 'Birim marj', right: true, sort: function (r) { return r.um.margin; }, cell: function (r) {
           return h('span', { class: r.um.margin < 0 ? 'neg-text' : '', style: 'font-weight:600' }, F.tl(r.um.margin), h('div.faint.small', { style: 'font-weight:400' }, F.pct(r.um.marginPct))); } },
-        { key: 'mo', label: 'Aylık', right: true, sort: function (r) { return r.monthly; }, cell: function (r) { return h('span', null, F.tl(r.monthly), h('div.faint.small', null, F.num(r.units) + ' adet' + (r.deal ? ' · deal’de ' + F.tl(r.deal.margin) + '/adet' : ''))); } },
+        { key: 'mo', label: 'Aylık', right: true, sort: function (r) { return r.monthly; }, cell: function (r) { return h('span', null, F.tl(r.monthly), h('div.faint.small', { title: r.deal ? 'deal’de ' + F.tl(r.deal.margin) + '/adet' : null }, F.num(r.units) + ' adet')); } },
         { key: 'tg', label: 'Hedef', sort: function (r) { return { zararda: 0, 'yakın': 1, hedefte: 2 }[r.target.status]; }, cell: function (r) {
-          return h('div', { style: 'min-width:170px;max-width:230px' }, U.targetChip(r.target), r.target.fix ? h('div.fix-line', { style: 'margin-top:4px' }, r.target.fix) : null); } }
+          return h('div', { style: 'min-width:190px;max-width:240px' }, U.targetChip(r.target), r.target.fix ? h('div.fix-line', { style: 'margin-top:4px', title: r.target.fix }, U.shortFix(r.target.fix)) : null); } }
       ];
       listHolder.appendChild(h('div.card', { id: 'marj-list' }, list.length ? U.limitedTable(cols, list, 30, { sortKey: 'm', sortDir: 1 })
-        : U.empty('Bu filtrede ürün yok.', 'Tümü’ne dön.'),
+        : root.SIMPLE.emptyCta('Bu filtrede ürün yok.', 'Tümünü göster', null, function () { f = 'all'; drawList(); }),
         h('p.note', null, 'Tutarlar KDV dahil müşteri fiyatından adet başınadır. Hedefin altındaki üründe: fiyatı artırınca kutu rakibe geçmiyorsa “fiyat ₺X olmalı”, geçiyorsa “maliyet ₺Y’ye düşmeli” yazar. Reklam/adet = ürünün ' + F.monthOnly(M) + ' reklamı / ' + F.monthOnly(M) + ' adedi. Satırdaki ürün adına tıklarsan dökümü yukarıda açılır.')));
     }
-    var s1 = U.section('Seçili ürünün dökümü', 'fiyattan net marja', qm('MRJ-01'));
+    var s1 = U.section('Seçili ürün', null, qm('MRJ-01'));
     s1.appendChild(detail); el.appendChild(s1);
-    var s2 = U.section('Tüm ürünler', F.monthOnly(M) + ' fiyatı ve maliyetleriyle');
+    var s2 = U.section('Tüm ürünler', rows.length + ' ürün');
     s2.appendChild(listHolder); el.appendChild(s2);
     drawDetail(); drawList();
   }

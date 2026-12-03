@@ -8,7 +8,7 @@
     var F = ctx.F, E = ctx.E, P = ctx.P, model = ctx.model, M = P.MONTH;
     var tab = TABS.some(function (t) { return t[0] === route.query.tab; }) ? route.query.tab : 'ozet';
     var S = E.stockSummary(model), rows = E.stockRows(model), repl = E.replenishRows(model), inb = E.inboundRows(model), aging = E.agingRows(model), strd = E.strandedRows(model);
-    U.pageHead(el, { title: 'Stok (FBA)', what: 'FBA stoğun ayrı takip edilir: depoya giden sevkiyatlar, depoda yaşlanan ürünler, satış hızı ve ne zaman ne kadar göndermen gerektiği. Seller Flex ve MFN stoğu Stok özeti’nin altında.',
+    U.pageHead(el, { title: 'Stok (FBA)', next: repl.length ? { text: repl.length + ' ürün gönderilmeli.', label: 'Gönderim listesi', href: '#/stok?tab=replenish' } : null, what: 'FBA stoğun ayrı takip edilir: depoya giden sevkiyatlar, depoda yaşlanan ürünler, satış hızı ve ne zaman ne kadar göndermen gerektiği. Seller Flex ve MFN stoğu Stok özeti’nin altında.',
       range: F.date(P.TODAY) + ' · anlık', ruleId: 'STK-15' });
     var redCnt = S.bands.red;
     el.appendChild(U.kpis([
@@ -192,8 +192,8 @@
         { key: 'v', label: 'Hız / gün', right: true, sort: function (r) { return r.v30; }, cell: function (r) { return F.num(r.v30, 1); } },
         { key: 'f', label: 'Stok / yolda', right: true, cell: function (r) { return F.num(r.fulfillable) + ' / ' + F.num(r.inbound); } },
         { key: 'c', label: 'Stok günü', right: true, sort: function (r) { return r.cover === null ? 1e9 : r.cover; }, cell: function (r) { return U.bandChip(r.band, r.cover, F); } },
-        { key: 'q', label: 'Gönder', right: true, sort: function (r) { return r.qty; }, cell: function (r) { return h('span', null, r.qty > 0 ? h('span', { style: 'font-weight:600' }, F.num(r.qty) + ' adet') : h('span.faint', null, 'yoldaki yeter'), h('div.faint.small', { title: 'Amazon’un planlama raporundaki önerisi' }, 'Amazon: ' + (r.amazonAction || '—'))); } },
-        { key: 'sent', label: 'Ne zaman biter', cell: function (r) { return h('div', { style: 'min-width:220px;max-width:300px;color:var(--text-2)' }, r.stockout ? r.stockout.sentence : '—', r.stockout ? h('div.faint.small', null, 'bitiş ' + F.date(r.stockout.stockoutDate)) : null); } },
+        { key: 'q', label: 'Gönder', right: true, sort: function (r) { return r.qty; }, cell: function (r) { return h('span', { title: 'Amazon’un önerisi: ' + (r.amazonAction || '—') }, r.qty > 0 ? h('span', { style: 'font-weight:600' }, F.num(r.qty) + ' adet') : h('span.faint', null, 'yoldaki yeter')); } },
+        { key: 'sent', label: 'Ne zaman biter', cell: function (r) { return h('div', { style: 'min-width:160px;max-width:240px;color:var(--text-2)', title: r.stockout ? r.stockout.sentence : null }, r.stockout ? r.stockout.sentence.split(';')[0] : '—', r.stockout ? h('div.faint.small', null, 'bitiş ' + F.date(r.stockout.stockoutDate)) : null); } },
         { key: 'lost', label: 'Kaçacak ciro', right: true, sort: function (r) { return r.lostTL + r.recoveryTL; }, cell: function (r) {
           if (r.lostTL + r.recoveryTL > 0) return h('span', null, F.tl(r.lostTL), h('div.faint.small', null, '+ toparlanma ' + F.tl(r.recoveryTL)));
           return h('span.faint', null, E.zeroLossReason(r, P)); } },

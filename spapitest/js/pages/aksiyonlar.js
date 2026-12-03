@@ -23,7 +23,7 @@
     var holder = h('div.card', { id: 'aks-mine' });
     function draw() {
       root.DOM.clear(holder); mine = STORE.load();
-      if (!mine.length) { holder.appendChild(U.empty('Henüz uygulandı olarak işaretlediğin aksiyon yok.', 'Özet sayfasındaki “Bugün ne yapmalıyım?” listesinde her aksiyonun altında “Uygulandı olarak işaretle” var.')); return; }
+      if (!mine.length) { holder.appendChild(root.SIMPLE.emptyCta('Henüz işaretlediğin aksiyon yok. Özet’te “Yaptım”a bas.', 'Özet’e git', '#/ozet')); return; }
       holder.appendChild(U.table([
         { key: 'd', label: 'Tarih', cell: function (x) { return F.date(x.date); } },
         { key: 't', label: 'Aksiyon', cell: function (x) { return h('div', null, h('div', { style: 'font-weight:500' }, x.title), h('div.faint.small', null, x.lever)); } },

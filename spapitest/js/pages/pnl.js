@@ -64,10 +64,12 @@
       h('table.tbl', { style: 'margin-top:16px' }, h('tbody', null, setRows.map(function (r) {
         return h('tr', null, h('td', null, h('div', null, F.dateShort(r.start) + ' – ' + F.dateShort(r.end)), h('div.faint.small', null, 'yatış ' + F.date(r.deposit))), h('td.r', null, F.tl(r.total)));
       }))),
-      h('p.faint.small', { style: 'margin-top:12px' }, F.dateShort('2026-11-26') + ' – 30 Kas dönemi henüz yatmadı. Reklam faturası ödemeden düşülür; yatan tutar kâr değildir (ürün maliyeti ve kargo içinde değil).'),
+      h('p.note', { style: 'margin-top:12px' }, F.dateShort('2026-11-26') + ' – 30 Kas dönemi henüz yatmadı. Reklam faturası ödemeden düşülür; yatan tutar kâr değildir (ürün maliyeti ve kargo içinde değil).'),
       h('div', { style: 'margin-top:8px' }, h('span.chip', null, 'Settlement raporu V2')));
     s1.appendChild(h('div.grid', { style: 'grid-template-columns:minmax(0,1fr) 300px;align-items:start;margin-top:16px' }, wfCard, setCard));
     el.appendChild(s1);
+    // v5: the Özet v4 block “Nerede para kaybediyorum?” lives here now (PAGES.ozet.leaksCard)
+    var sL = U.section('Nerede para kaybediyorum?', null); sL.appendChild(root.PAGES.ozet.leaksCard(ctx)); el.appendChild(sL);
     // ---------- 2. aylık toplamlar, aynı sıra
     var s2 = U.section('Aylık toplamlar', mName + ' ve ' + pName + ', aynı sırayla');
     var by0 = {}; ez0.lines.forEach(function (l) { by0[l.key] = l.value; });

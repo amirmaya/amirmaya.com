@@ -3,13 +3,14 @@
    absent); Geç/Bitti/leaving Özet write { done: true, at }. Rehber's "Turu tekrar başlat" removes the key and goes to Özet. */
 (function (root) {
   var KEY = 'spdemo.tour.v1';
-  var STEPS = [
-    { target: '#ozet-hero .ring', title: 'Üç halka: kâr, kutu, hedef', text: 'Net marj hedefin neresinde, buy box kaç oturumda sende, kaç ürün hedefte. Yeşil sağlıklı, sarı izle, kırmızı aksiyon gerekli.' },
-    { target: '#ozet-hero .info-btn', title: 'Her rakamın yanındaki i', text: 'Bu düğme rakamın ne olduğunu, hangi SP-API uç noktasından geldiğini ve eşiğini söyler; “Kuralın tamamı” formüle götürür.' },
-    { target: '[data-q="2"]', title: 'Nerede para kaybediyorum?', text: 'Aylık kâr etkisine göre sıralı sızıntı listesi. İlk satır en büyük kayıptır; bağlantısı ilgili modüle gider.' },
-    { target: '#ozet-modules', title: 'Her modül bir satır', text: 'Açık her modülün tek rakamı ve ilk aksiyonu burada. Satıra tıkla, sayfası açılır. Gri satırlar atladığın kurulum adımlarıdır.' },
-    { target: '#open-setup', title: 'Kurulumu değiştir ve Rehber', text: 'Bağlantı, anket ve maliyet adımlarını buradan yeniden açarsın. Üstteki Rehber bağlantısı paneli nasıl okuyacağını anlatır.' }
+  var STEPS = [   // v5: one short line per step; steps whose target is not on the page are skipped
+    { target: '#ozet-hero', title: 'Bu ay ne kazandın', text: 'Net kâr ve üç halka. Yeşil iyi, kırmızı iş var.' },
+    { target: '#ozet-compare', title: 'Amazon · Trendyol · Hepsiburada', text: 'Yan yana fiyat, stok, marj. Yeşil hücre kazanan.' },
+    { target: '[data-q="3"]', title: 'Bugün ne yapmalıyım?', text: 'En büyük 3 iş. Aç’a bas, sayfası açılır.' },
+    { target: '[data-next]', title: 'Sonraki adım', text: 'Her sayfada tek satır: sıradaki iş.' },
+    { target: '#open-guide', title: 'Takılırsan', text: 'i düğmesi rakamı açıklar. Rehber kısa cevaplar verir.' }
   ];
+
   function storage() { try { return root.localStorage; } catch (e) { return null; } }
   function shouldStart() { var s = storage(); if (!s) return false; try { return !s.getItem(KEY); } catch (e) { return false; } }
   function markDone() { var s = storage(); if (s) try { s.setItem(KEY, JSON.stringify({ done: true, at: new Date().toISOString() })); } catch (e) {} }
@@ -17,6 +18,8 @@
   function start(ctx) {
     if (active) active.close(false);
     var h = root.DOM.h, i = 0, target = null;
+    var steps = STEPS.filter(function (st) { return document.querySelector(st.target); });
+    if (!steps.length) steps = STEPS.slice(0, 1);
     var stepEl = h('span.tour-step', { id: 'tour-step' }), titleEl = h('div.tour-title'), textEl = h('div.tour-text');
     var next = h('button.btn.primary', { type: 'button', id: 'tour-next' }, 'İleri');
     var skip = h('button.btn', { type: 'button', id: 'tour-skip' }, 'Geç');
@@ -37,10 +40,10 @@
       card.style.top = top + 'px'; card.style.left = left + 'px';
     }
     function show(n) {
-      i = n; var st = STEPS[i];
+      i = n; var st = steps[i];
       target = document.querySelector(st.target);
-      titleEl.textContent = st.title; textEl.textContent = st.text; stepEl.textContent = (i + 1) + '/' + STEPS.length;
-      next.textContent = i === STEPS.length - 1 ? 'Bitti' : 'İleri';
+      titleEl.textContent = st.title; textEl.textContent = st.text; stepEl.textContent = (i + 1) + '/' + steps.length;
+      next.textContent = i === steps.length - 1 ? 'Bitti' : 'İleri';
       if (target && target.scrollIntoView) {
         var tall = target.getBoundingClientRect().height > root.innerHeight * 0.6, hdr = document.querySelector('.app-header');
         target.scrollIntoView({ block: tall ? 'start' : 'center', inline: 'nearest' });
@@ -55,7 +58,7 @@
       root.removeEventListener('resize', place); root.removeEventListener('scroll', place, true); root.removeEventListener('hashchange', onHash);
     }
     function onHash() { if (root.NAV.parseHash(location.hash).route !== 'ozet') close(true); }
-    next.addEventListener('click', function () { if (i === STEPS.length - 1) close(true); else show(i + 1); });
+    next.addEventListener('click', function () { if (i === steps.length - 1) close(true); else show(i + 1); });
     skip.addEventListener('click', function () { close(true); });
     card.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') { e.preventDefault(); close(true); return; }

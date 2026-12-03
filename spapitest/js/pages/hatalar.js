@@ -22,7 +22,7 @@
         var sv = SEV[i.severity] || SEV.INFO;
         return h('div.issue', { 'data-kind': i.kind }, h('span', { class: 'chip small ' + sv[1] }, sv[0]), h('span.chip.small.plat', null, KIND[i.kind]), h('span', null, i.text), qm(KIND_RULE[i.kind]));
       })); } },
-      { key: 'f', label: 'Düzeltme', cell: function (r) { return h('div.issue-list', null, r.issues.map(function (i) { return h('div.fix-line', null, i.fix); })); } },
+      { key: 'f', label: 'Düzeltme', cell: function (r) { return h('div.issue-list', null, r.issues.map(function (i) { return h('div.fix-line', { title: i.fix }, U.shortFix(i.fix)); })); } },
       { key: 'm', label: 'Nerede para kaybettiriyor', cell: function (r) { return h('div.issue-list', null, r.issues.map(function (i) { return i.money ? h('div.small', { class: i.moneyTL > 0 ? 'neg-text' : 'faint' }, i.money) : h('div.faint.small', null, '—'); })); } },
       { key: 't', label: '₺ / ay', right: true, sort: function (r) { return r.moneyTL; }, cell: function (r) { return r.moneyTL ? h('span', { style: 'font-weight:600' }, F.tl(r.moneyTL)) : h('span.faint', null, '—'); } }
     ], L.rows, { sortKey: 't' }) : U.empty('Hatalı ürün yok.', 'Ürün tipi, zorunlu özellikler, görsel ve başlık kurallara uygun.')));

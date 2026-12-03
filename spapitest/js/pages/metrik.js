@@ -133,6 +133,8 @@
           sc.points.length >= 2 ? TL.scatter(sc.points, { xLabel: pa.label.replace(/ \(.*\)/, ''), yLabel: pb.label.replace(/ \(.*\)/, ''), fmtX: function (v) { return dFmt(F, pa, v); }, fmtY: function (v) { return dFmt(F, pb, v); } }) : U.empty('Bu pencerede saçılım için yeterli gün yok.', '30 gün seç.'),
           h('p.note', null, 'Her nokta bir gün: yatay eksen ' + pa.label + ' günlük değişimi, düşey eksen ' + pb.label + ' günlük değişimi. Noktaya gelince tarih ve değerler görünür.'))));
       el.appendChild(csec);
+      // v5: Özet v4 “Ciro zinciri” (PAGES.ozet.funnelCard)
+      var fsec = U.section('Ciro zinciri', null); fsec.appendChild(root.PAGES.ozet.funnelCard(ctx)); el.appendChild(fsec);
     }
     draw();
   }

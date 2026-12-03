@@ -5,7 +5,7 @@
   function render(el, ctx) {
     var F = ctx.F, E = ctx.E, P = ctx.P, model = ctx.model, D = E.dealModule(model);
     U.pageHead(el, { title: 'Deal & kupon', what: 'Deal fiyatı referans fiyatın yeterince altında ve son 30 günün en düşük fiyatından düşük değilse deal bastırılır, rozet görünmez. Deal ve kupon trafiği ve dönüşümü artırır ama marjdan yer.',
-      range: F.monthName(P.MONTH) + ' · son tam ay', ruleId: 'DL-01' });
+      range: F.monthName(P.MONTH) + ' · son tam ay', ruleId: 'DL-01', next: D.counts.suppressed ? null : { text: 'Bastırılmış deal yok; biten deal’leri yenile.', label: 'Simülatör', href: '#/simulator' } });
     el.appendChild(U.kpis([
       { k: 'Canlı deal', v: String(D.counts.live), s: D.counts.ending + ' tanesi ' + P.DEAL_ENDING_DAYS + ' gün içinde bitiyor', rule: 'DL-01', tone: D.counts.ending ? 'warn' : null },
       { k: 'Yaklaşan deal', v: String(D.counts.upcoming), s: 'hatasız planlanmış', rule: 'DL-01' },
@@ -13,15 +13,14 @@
       { k: 'Kupon maliyeti', v: F.tl(D.couponCost), s: 'indirim + kullanım ücreti, ' + F.monthOnly(P.MONTH), rule: 'DL-04' },
       { k: 'Deal ücretleri', v: F.tl(D.dealFees), s: 'SellerDealPaymentEvent', rule: 'DL-06' }
     ]));
-    var s1 = U.section('Deal’ler', D.deals.length + ' deal · Promotions API', qm('DL-01'));
+    var s1 = U.section('Deal’ler', D.deals.length + ' deal', qm('DL-01'));
     s1.appendChild(h('div.card', { id: 'deal-list' }, U.table([
-      { key: 't', label: 'Deal', cell: function (d) { return h('div', null, h('div', { style: 'font-weight:600' }, d.title), h('div.faint.small', null, d.id + ' · ' + d.items.length + ' ürün')); } },
+      { key: 't', label: 'Deal', cell: function (d) { return h('div', { title: d.id }, h('div', { style: 'font-weight:600' }, d.title), h('div.faint.small', null, d.items.length + ' ürün')); } },
       { key: 'g', label: 'Durum', cell: function (d) { return h('div.flag-list', null, U.statusChip(GROUP[d.group][0], GROUP[d.group][1]), d.ending ? U.statusChip(d.daysLeft === 0 ? 'bugün bitiyor' : d.daysLeft + ' gün kaldı', 'warn') : null); } },
       { key: 'd', label: 'Tarih', cell: function (d) { return F.dateShort(d.start) + ' – ' + F.dateShort(d.end); } },
       { key: 'p', label: 'İndirim', right: true, cell: function (d) { return '−' + F.pct(E.sumBy(d.items, 'pct') / d.items.length, 0); } },
       { key: 'm', label: 'En düşük deal marjı', right: true, cell: function (d) { var mn = Math.min.apply(null, d.items.map(function (i) { return i.dealMargin; })); return h('span', { class: mn < 0 ? 'neg-text' : '' }, F.tl(mn)); } },
-      { key: 'pf', label: 'Performans', right: true, cell: function (d) { return d.perf ? h('span', null, F.num(d.perf.units) + ' adet · ' + F.tl(d.perf.revenue), h('div.faint.small', null, F.num(d.perf.glanceViews) + ' görüntülenme · ' + F.pct(d.perf.conv, 1))) : h('span.faint', null, d.group === 'live' ? '—' : 'başlamadı'); } },
-      { key: 'f', label: 'Ücret', right: true, cell: function (d) { return d.fee ? F.tl(d.fee) : (d.upfront ? h('span.faint', null, F.tl(d.upfront) + ' (başlayınca)') : '—'); } },
+      { key: 'pf', label: 'Performans', right: true, cell: function (d) { return d.perf ? h('span', { title: F.num(d.perf.glanceViews) + ' görüntülenme · dönüşüm ' + F.pct(d.perf.conv, 1) }, F.num(d.perf.units) + ' adet · ' + F.tl(d.perf.revenue)) : h('span.faint', null, d.group === 'live' ? '—' : 'başlamadı'); } },
       { key: 'w', label: 'Uyarı', cell: function (d) {
         var f = [];
         if (d.group === 'suppressed') f.push(U.statusChip('fiyat düzeltilmeli', 'neg'));
@@ -37,18 +36,17 @@
     var sup = items.filter(function (i) { return i.errors.length; });
     var s2 = U.section('Bastırılan deal’ler: gereken fiyat', sup.length + ' ürün', qm('DL-02'));
     s2.appendChild(h('div.card', { id: 'deal-suppressed' }, sup.length ? U.table([
-      { key: 'd', label: 'Deal', cell: function (i) { return h('div', null, i.deal.title, h('div.faint.small', null, GROUP[i.deal.status === 'RUNNING' ? 'live' : 'upcoming'][0] + ' olmalıydı')); } },
+      { key: 'd', label: 'Deal', cell: function (i) { return h('div', { title: GROUP[i.deal.status === 'RUNNING' ? 'live' : 'upcoming'][0] + ' olmalıydı' }, i.deal.title); } },
       { key: 's', label: 'Ürün', cell: function (i) { return U.skuCell(i.s, { sim: true }); } },
       { key: 'l', label: 'Liste fiyatı', right: true, cell: function (i) { return F.price(i.listPrice); } },
       { key: 'dp', label: 'Deal fiyatın', right: true, cell: function (i) { return h('span.neg-text', null, F.price(i.dealPrice)); } },
-      { key: 'n', label: 'Olması gereken (en fazla)', right: true, cell: function (i) { return h('span', { style: 'color:var(--accent);font-weight:600' }, F.price(i.needed)); } },
-      { key: 'x', label: 'Fark', right: true, cell: function (i) { return F.price(i.dealPrice - i.needed) + ' indir'; } },
-      { key: 'm', label: 'Gereken fiyatta marj', right: true, cell: function (i) { var u = E.unitMargin(i.s, { dealPct: 1 - i.needed / i.listPrice }, P); return h('span', { class: u.margin < 0 ? 'neg-text' : '' }, F.tl(u.margin)); } },
-      { key: 'r', label: 'Neden', cell: function (i) { return h('span.muted.small', null, i.badgeLost ? 'Liste fiyatı referansın (' + F.price(i.wasPrice) + ') üstüne çıktı; ' : '', i.errors[0].message); } }
+      { key: 'n', label: 'Olması gereken', right: true, cell: function (i) { return h('span', { style: 'color:var(--accent);font-weight:600' }, F.price(i.needed)); } },
+      { key: 'm', label: 'O fiyatta marj', right: true, cell: function (i) { var u = E.unitMargin(i.s, { dealPct: 1 - i.needed / i.listPrice }, P); return h('span', { class: u.margin < 0 ? 'neg-text' : '' }, F.tl(u.margin)); } },
+      { key: 'r', label: 'Neden', cell: function (i) { return h('span', { title: (i.badgeLost ? 'Liste fiyatı referansın (' + F.price(i.wasPrice) + ') üstüne çıktı; ' : '') + i.errors[0].message }, U.statusChip(i.badgeLost ? 'referans aşıldı' : 'deal fiyatı yüksek', 'neg')); } }
     ], sup) : U.empty('Bastırılan deal yok.', ''),
       h('p.note', null, 'En fazla deal fiyatı = min(referans fiyat × ' + F.num(1 - P.DEAL_MIN_DISCOUNT_VS_WAS, 2) + ', son 30 günün en düşük satış fiyatı). Bu TR için dokümanda yazılı bir kural değil, varsayımdır. ', qm('SIM-04'))));
     el.appendChild(s2);
-    var s3 = U.section('Deal fiyatında marj', items.length + ' deal ürünü · komisyon deal fiyatından', h('span', null, qm('DL-03'), ' ', qm('MRJ-03')));
+    var s3 = U.section('Deal fiyatında marj', items.length + ' ürün', h('span', null, qm('DL-03'), ' ', qm('MRJ-03')));
     s3.appendChild(h('div.card', null, U.limitedTable([
       { key: 's', label: 'Ürün', sort: function (i) { return i.sku; }, cell: function (i) { return U.skuCell(i.s, { sim: true }); } },
       { key: 'd', label: 'Deal', sort: function (i) { return i.deal.id; }, cell: function (i) { return h('span.muted', null, i.deal.title); } },
