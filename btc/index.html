@@ -1,0 +1,319 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Live Bitcoin cycle dashboard: 200WMA, RSI, MVRV, realized price, miner cost, buy/sell signals and scenario forecasts."><meta property="og:title" content="Bitcoin cycle dashboard"><meta property="og:description" content="Where are we in the 4-year cycle? Live price, on-chain, signals and scenario paths."><meta property="og:image" content="https://amirmaya.com/btc/og.png"><meta property="og:url" content="https://amirmaya.com/btc/"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Bitcoin cycle dashboard"><meta name="twitter:image" content="https://amirmaya.com/btc/og.png"><title>Bitcoin cycle dashboard · amirmaya.com</title>
+<style>
+:root{--bg:#07090f;--s:#0d1220;--l:#263046;--i:#eef2ff;--i2:#aab4cc;--m:#8a97b5;--a:#ff5f55;--g:#3ecf8e;--y:#f5b941;--b:#7c9cff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1200px 700px at 72% 0%,#0e1526,var(--bg) 60%) fixed;color:var(--i);font:14px/1.5 -apple-system,system-ui,Segoe UI,sans-serif}
+header{padding:18px 24px;border-bottom:1px solid var(--l);display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+h1{font-size:18px;margin:0}.pill{border:1px solid var(--l);border-radius:99px;padding:3px 10px;color:var(--m);font-size:12px}
+main{max-width:1180px;margin:0 auto;padding:20px 24px;display:grid;gap:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.card{background:var(--s);border:1px solid var(--l);border-radius:14px;padding:16px 18px}
+.k{color:var(--m);font-size:12px;text-transform:uppercase;letter-spacing:.04em}.v{font-size:22px;font-weight:650;margin-top:2px}.sub{color:var(--i2);font-size:12px}
+h2{font-size:15px;margin:0 0 10px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:7px 8px;border-bottom:1px solid var(--l);text-align:left}th{color:var(--m);font-weight:500}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}.pos{color:var(--g)}.neg{color:var(--a)}.warn{color:var(--y)}.mut{color:var(--m)}
+.tag{display:inline-block;border-radius:99px;padding:1px 9px;font-size:12px;border:1px solid var(--l)}.tag.on{border-color:var(--a);color:var(--a)}.tag.ok{border-color:var(--g);color:var(--g)}
+.tvcard{padding:10px 12px}.tvhead{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:8px}.tick{font:600 26px/1 ui-monospace,Menlo,monospace;transition:color .25s}.tick.up{color:#26a69a}.tick.dn{color:#ef5350}.tvbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}.grp{display:flex;gap:2px;background:#07090f;border:1px solid var(--l);border-radius:99px;padding:2px}
+.grp button{background:none;border:0;color:var(--m);font:12px system-ui;padding:4px 10px;border-radius:99px;cursor:pointer}.grp button.on{background:#1a2234;color:var(--i)}.grp button:hover{color:var(--i)}
+.tvlg{font:12px/1.6 ui-monospace,Menlo,monospace;color:var(--i2);min-height:40px;display:flex;flex-wrap:wrap;gap:0 14px}.tvlg b{font-weight:500}
+#tv{height:720px;width:100%}@media(max-width:620px){#tv{height:600px}}.legend span{margin-right:14px;font-size:12px;color:var(--i2)}.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px}
+input[type=checkbox]{accent-color:var(--a);width:16px;height:16px}.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:820px){.two{grid-template-columns:1fr}}
+footer{color:var(--m);font-size:12px;text-align:center;padding:10px 0 30px}
+
+.card{background:linear-gradient(180deg,#111a2c 0%,#0c1322 100%);border:1px solid #223049;border-radius:16px;padding:18px 20px;box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 10px 30px rgba(0,0,0,.25)}
+.card h2{font-size:15px;font-weight:650;letter-spacing:.01em;margin:0 0 12px;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+#kpi .card{position:relative;overflow:hidden;padding:16px 18px 14px;transition:transform .15s,border-color .15s}
+#kpi .card:hover{transform:translateY(-2px);border-color:#34466a}
+#kpi .card::before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:var(--acc,#ff5f55);opacity:.9}
+#kpi .card .k{font-size:11px;letter-spacing:.08em;color:#8a97b5}
+#kpi .card .v{font-size:26px;font-weight:700;margin:6px 0 2px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+#kpi .card .sub{font-size:12px;color:#aab4cc}
+table tr:hover td{background:rgba(124,156,255,.04)}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.oc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px}
+.oc{background:#0a101d;border:1px solid #1d2840;border-radius:14px;padding:14px 16px;position:relative}
+.oc .k{font-size:11px;letter-spacing:.08em;color:#8a97b5;text-transform:uppercase}.oc .v{font-size:24px;font-weight:700;margin:4px 0;font-variant-numeric:tabular-nums}
+.oc .s{font-size:12px;color:#aab4cc;line-height:1.45}.oc .badge{position:absolute;top:12px;right:12px;font-size:10px;letter-spacing:.06em;border-radius:99px;padding:2px 8px;border:1px solid}
+.oc .badge.g{color:#3ecf8e;border-color:#3ecf8e55;background:#3ecf8e14}.oc .badge.y{color:#f5b941;border-color:#f5b94155;background:#f5b94114}.oc .badge.r{color:#ff5f55;border-color:#ff5f5555;background:#ff5f5514}
+.oc-in{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12px;color:#8a97b5;margin:4px 0 10px}.oc-in input{width:64px;background:#07090f;border:1px solid #263046;border-radius:99px;color:#eef2ff;padding:3px 9px;font:inherit}
+#occ{height:260px;width:100%}
+
+.kgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}@media(max-width:900px){.kgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kc{position:relative;background:linear-gradient(160deg,#121c30 0%,#0b1220 70%);border:1px solid #223049;border-radius:16px;padding:16px 18px 14px;overflow:hidden;min-height:118px;transition:border-color .15s,transform .15s}
+.kc:hover{border-color:#34466a;transform:translateY(-1px)}
+.kc::after{content:"";position:absolute;inset:auto -40px -60px auto;width:140px;height:140px;border-radius:50%;background:radial-gradient(closest-side,var(--acc,#8a97b5),transparent);opacity:.14}
+.kc .kt{display:flex;justify-content:space-between;align-items:center;gap:8px}.kc .k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8a97b5}
+.kc .st{font-size:10px;letter-spacing:.06em;border-radius:99px;padding:2px 8px;border:1px solid var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent);white-space:nowrap}
+.kc .v{font-size:28px;font-weight:700;margin:8px 0 4px;font-variant-numeric:tabular-nums;letter-spacing:-.015em;line-height:1.1}
+.kc .sub{font-size:12px;color:#aab4cc;line-height:1.45}
+.mypos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}@media(max-width:700px){.mypos{grid-template-columns:1fr}}
+.mypos .kc{min-height:0;padding:12px 16px;background:#0a101d;border-style:dashed}.mypos .kc .v{font-size:20px;margin:4px 0 2px}
+</style></head><body>
+<header><a href="https://amirmaya.com" class="pill" style="text-decoration:none">amirmaya.com</a><h1>Bitcoin cycle dashboard</h1><span class="pill" id="upd">loading…</span></header>
+<main>
+<div class="kgrid" id="kpi"></div>
+<div class="card tvcard">
+<div class="tvhead"><div class="grp" id="tab"><button data-v="mine" class="on">Signal chart</button><button data-v="tv">TradingView (full tools)</button></div><div id="tick" class="tick">—</div><div id="tickch" class="mut"></div></div>
+<div id="mine"><div class="tvbar"><div class="grp" id="tf"><button data-tf="D">1D</button><button data-tf="W" class="on">1W</button><button data-tf="M">1M</button></div>
+<div class="grp" id="rg"><button data-r="365">1Y</button><button data-r="730">2Y</button><button data-r="1825">5Y</button><button data-r="0">All</button><button data-r="-1" class="on">Forecast</button></div>
+<div class="grp"><button id="logb" class="on">Log</button><button id="indt">Indicators ▾</button></div></div><div class="grp" id="indb" style="display:none;margin-bottom:6px;width:max-content;max-width:100%;flex-wrap:wrap"></div>
+<div id="lg" class="tvlg"></div><div id="tv"></div></div><div id="tvw" style="display:none;height:760px"></div><div style="margin-top:12px"><h2>Scenario forecasts <span class="mut" style="font-weight:400;font-size:12px">— shape and timing from the last 3 bottoms, size from the diminishing-returns formula</span></h2><table id="fct"></table><div class="sub" style="margin-top:6px">Method: each past post-bottom path (price ÷ low) is power-scaled so its peak multiple equals the formula value; the line is the median of 3 paths. Timing comes from history (~1,050 days bottom to top). A forecast, not a prophecy.</div></div></div>
+
+<div class="card"><h2>Buy / Sell signals <span class="mut" style="font-weight:400;font-size:12px">— <b style="color:#3ecf8e">BOTTOM ZONE</b> = entering the cheap zone · <b style="color:#00e5ff">DEEP BOTTOM</b> = 2022-low level · <b style="color:#7c9cff">CONFIRMED</b> = reversal · <b style="color:#f5b941">FORMING</b> = fires if this week closes here (live price)</span></h2><table id="sig"></table><div class="sub" style="margin-top:8px">Backtest: 1-year return after each signal fired, 2011 to today. Small n = weak evidence. A signal is a rule, not a prophecy.</div></div>
+<div class="card"><h2>On-chain <span class="mut" style="font-weight:400;font-size:12px">— Coin Metrics community data (daily, ~1 day lag) + mempool.space</span></h2>
+<div class="oc-grid" id="ocg"><div class="oc"><div class="k">Loading on-chain…</div></div></div>
+<div class="oc-in">Miner cost assumptions: fleet efficiency <input id="jth" type="number" step="1" min="5" max="120"> J/TH today · electricity <input id="kwh" type="number" step="0.005" min="0.01" max="0.2"> $/kWh <span class="mut">(efficiency history: S9 era ~100 J/TH → today; edit to test)</span></div>
+<div id="occ"></div><div class="sub" style="margin-top:8px" id="ocnote"></div></div>
+<div class="card"><h2>How long does price stay in this zone? <span class="mut" style="font-weight:400;font-size:12px">— live comparison with the last 3 bear markets (2014-15 / 2018 / 2022)</span></h2><table id="zone"></table>
+<div class="sub" style="margin-top:8px">"After bottom" = days from the bottom to the last exit from the zone. Estimated exit = this cycle's low so far + the historical range. A lower low shifts the dates. 3 samples = rough estimate.</div></div>
+<div class="card"><h2>Events — day by day <span class="mut" style="font-weight:400;font-size:12px">click a row to zoom the chart to that day</span></h2>
+<form id="evf" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><input id="evd" type="date" required style="background:#07090f;border:1px solid var(--l);border-radius:99px;color:var(--i);padding:5px 10px"><input id="evt" placeholder="Your note (e.g. Fed rate decision)" required style="flex:1;min-width:180px;background:#07090f;border:1px solid var(--l);border-radius:99px;color:var(--i);padding:5px 12px"><button class="tag" style="background:none;cursor:pointer;color:var(--i)">+ Add pin</button></form>
+<div style="max-height:420px;overflow:auto"><table id="evtab"></table></div><div class="sub" style="margin-top:8px">⚠ = sharp drop day found automatically in the data (2025 onward, unnamed). Your own pins are stored on this device only.</div></div>
+<div class="two">
+<div class="card"><h2>Bottom scenarios</h2><table id="scen"></table></div>
+<div class="card"><h2>Cycle comparison</h2><table id="cyc"></table></div>
+</div>
+<div class="card"><h2>Indicator check vs past bottoms</h2><table id="ind"></table></div>
+</main>
+<footer>Not financial advice. Built on 3-4 past cycles; small samples, rules not prophecy. Data: Binance / Coinbase / Kraken (price), Coin Metrics community &amp; mempool.space (on-chain). · <a href="https://amirmaya.com" style="color:#ff8a82">amirmaya.com</a></footer>
+<script src="lwc.js"></script><script src="hist.js"></script><script>
+const PUBLIC=true;
+const PLAN={btc:0,avg:0,cash:0,date:"2026-12-07",top:{d:"2025-10-06",p:126272},low:{d:"2026-12-05",p:40782}};
+const ORD=[];
+const fmt=(x,d=0)=>x==null||isNaN(x)?"—":x.toLocaleString("en-US",{maximumFractionDigits:d,minimumFractionDigits:d});
+const usd=(x,d=0)=>"$"+fmt(x,d),pct=x=>(x>=0?"+":"")+(x*100).toFixed(1)+"%";
+const filled=[];
+let SRC="";
+const J=async u=>{const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw new Error(r.status);return r.json()};
+async function binance(host){let out=[],end=Date.now();for(let k=0;k<1;k++){const j=await J(`${host}/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=1000&endTime=${end}`);if(!j.length)break;out=j.concat(out);end=j[0][0]-1}
+ return out.map(r=>({t:r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5]}))}
+async function coinbase(){const now=Math.floor(Date.now()/1000),pages=[0,1,2,3].map(k=>{const end=now-k*300*86400,st=end-299*86400;return J(`https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=86400&start=${new Date(st*1000).toISOString()}&end=${new Date(end*1000).toISOString()}`).catch(()=>[])});const out=(await Promise.all(pages)).flat();
+ return out.map(r=>({t:r[0]*1000,l:+r[1],h:+r[2],o:+r[3],c:+r[4],v:+r[5]}))}
+async function kraken(){const j=await J("https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=1440");const k=Object.keys(j.result).find(x=>x!=="last");return j.result[k].map(r=>({t:r[0]*1000,o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[6]}))}
+const SOURCES=[["Binance",()=>binance("https://data-api.binance.vision")],["Binance (api)",()=>binance("https://api.binance.com")],["Coinbase",coinbase],["Kraken (last 720 days)",kraken]];
+function mergeHist(arr){const m=new Map();HIST.forEach(r=>{const tt=r[0]*864e5;m.set(tt,{t:tt,o:r[1],h:r[2],l:r[3],c:r[4],v:r[5]})});arr.forEach(x=>m.set(x.t,x));return[...m.values()].sort((a,b)=>a.t-b.t)}
+function pxCached(){try{const c=JSON.parse(localStorage.getItem("pxCache")||"null");if(c&&c.rows&&c.rows.length){SRC=c.src+" (cached)";return mergeHist(c.rows)}}catch(e){}return null}
+async function load(){for(const[n,f]of SOURCES){try{const d=await f();try{localStorage.setItem("pxCache",JSON.stringify({ts:Date.now(),src:n,rows:d.slice(-1000)}))}catch(e){}if(d.length<200)throw new Error("too little data");const m=new Map();d.forEach(x=>m.set(x.t,x));SRC=n;HIST.forEach(r=>{const tt=r[0]*864e5;if(!m.has(tt))m.set(tt,{t:tt,o:r[1],h:r[2],l:r[3],c:r[4],v:r[5]})});return[...m.values()].sort((a,b)=>a.t-b.t)}catch(e){console.warn(n,"failed",e.message)}}throw new Error("no data source responded")}
+function weekly(d){const w=[];let cur=null;for(const x of d){const dt=new Date(x.t),dow=dt.getUTCDay(),wk=x.t-((dow+6)%7)*864e5;if(!cur||cur.k!==wk){cur={k:wk,c:x.c,h:x.h,l:x.l,end:x.t};w.push(cur)}else{cur.c=x.c;cur.h=Math.max(cur.h,x.h);cur.l=Math.min(cur.l,x.l);cur.end=x.t}}return w}
+const sma=(a,n)=>a.map((_,i)=>i<n-1?null:a.slice(i-n+1,i+1).reduce((s,x)=>s+x,0)/n);
+function rsi(a,n=14){let up=0,dn=0;const r=[null];for(let i=1;i<a.length;i++){const d=a[i]-a[i-1],u=Math.max(d,0),q=Math.max(-d,0);if(i<=n){up+=u/n;dn+=q/n;r.push(i==n?100-100/(1+up/dn):null)}else{up=(up*(n-1)+u)/n;dn=(dn*(n-1)+q)/n;r.push(100-100/(1+up/dn))}}return r}
+function render(d,skipChart){
+ const W=weekly(d),wc=W.map(x=>x.c),w200=sma(wc,200),w50=sma(wc,50),wr=rsi(wc),dc=d.map(x=>x.c),d200=sma(dc,200),d730=sma(dc,730);
+ const now=d.at(-1),P=now.c,iw=W.length-1,closedW=(Date.now()-W[iw].k)>=7*864e5?iw:iw-1;
+ const since=d.filter(x=>x.t>=Date.parse(PLAN.date));const minLow=Math.min(...since.map(x=>x.l));
+ let btc=PLAN.btc,cost=PLAN.btc*PLAN.avg,spent=0;ORD.forEach(([p,a],i)=>{if(filled[i]){btc+=a/p;cost+=a;spent+=a}});
+ const val=btc*P,pl=val/cost-1,ath=Math.max(...d.map(x=>x.h)),dTop=Math.round((now.t-Date.parse(PLAN.top.d))/864e5);
+ const OL=OC?OC.rows.at(-1):null,mv=OL&&OL.real?P/OL.real:null,mc=OL?mcost(OL):null,may=P/d200.at(-1),wm=P/w200[iw],wr0=wr[iw],prev=d.at(-2)?d.at(-2).c:P;
+ const G="#3ecf8e",Y="#f5b941",Rd="#ff5f55",B_="#7c9cff";
+ const KC=[
+  ["BTC price",usd(P),`<span class="${P>=prev?"pos":"neg"}">${pct(P/prev-1)}</span> today · daily RSI ${fmt(rsi(dc).at(-1))}`,LIVE?"LIVE":"DELAYED",LIVE?G:Y],
+  ["From all-time high",pct(P/ath-1),`Day ${dTop} since the ${usd(ath)} top · past bottoms came on day 363-410`,dTop>=363?"BOTTOM WINDOW":"BEAR",dTop>=363?G:Y],
+  ["Price ÷ 200WMA",wm.toFixed(2)+"×",`200WMA ${usd(w200[iw])} · below 1× has marked every cycle bottom zone`,wm<1?"BELOW":"ABOVE",wm<0.75?"#00e5ff":wm<1?G:Y],
+  ["Weekly RSI",fmt(wr0),"Cycle bottoms: 26-32 · tops: 70-96",wr0<=32?"OVERSOLD":wr0>=70?"OVERBOUGHT":"NEUTRAL",wr0<=32?G:wr0>=70?Rd:Y],
+  ["Mayer multiple",may.toFixed(2),"Price ÷ 200-day MA · bottoms 0.35-0.69 · tops 2.4+",may<0.7?"CHEAP":may>2.4?"HOT":"NEUTRAL",may<0.7?G:may>2.4?Rd:Y],
+  ["MVRV",mv?mv.toFixed(2):"…",mv?`Market ÷ realized value · bottoms 0.56 / 0.69 / 0.78`:"Loading on-chain…",mv==null?"…":mv<1?"UNDERVALUED":mv>3?"OVERHEATED":"NEUTRAL",mv==null?B_:mv<1?G:mv>3?Rd:Y],
+  ["Realized price",OL?usd(OL.real):"…",OL?`Average on-chain cost of all coins · price ${pct(P/OL.real-1)} vs it`:"Loading on-chain…",OL?(P<OL.real?"BELOW":"ABOVE"):"…",OL?(P<OL.real?G:Y):B_],
+  ["Miner cost",mc?usd(mc):"…",mc?`Electricity cost to mine 1 BTC (${OCX.jth} J/TH, $${OCX.kwh}/kWh) · price ${pct(P/mc-1)} vs it`:"Loading on-chain…",mc?(P<mc?"BELOW COST":"ABOVE COST"):"…",mc?(P<mc?G:Y):B_]];
+ document.getElementById("kpi").innerHTML=KC.map(([k,v,s,st,col])=>`<div class="kc" style="--acc:${col}"><div class="kt"><div class="k">${k}</div><span class="st">${st}</span></div><div class="v">${v}</div><div class="sub">${s}</div></div>`).join("");
+
+
+ const S=[["Base: 40.8K holds","45%",40782],["35-40K retest","35%",37500],["Bad: 28-35K","15%",31500],["Tail: below 28K","5%",24000]];
+ document.getElementById("scen").innerHTML=`<tr><th>Scenario</th><th class="n">Odds</th><th class="n">Bottom</th><th class="n">From top</th><th class="n">From here</th></tr>`+S.map(([n,p,x])=>`<tr><td>${n}</td><td class="n">${p}</td><td class="n">${usd(x)}</td><td class="n neg">${pct(x/PLAN.top.p-1)}</td><td class="n ${x<P?"neg":""}">${pct(x/P-1)}</td></tr>`).join("");
+ const C=[["2013","2015-01","−86.9%","410","×129 (2015→17)"],["2017","2018-12","−84.1%","363","×22"],["2021","2022-11","−77.6%","376","×8.2"],["2025","2026-12?","−67.7%",dTop+"+","?"]];
+ document.getElementById("cyc").innerHTML=`<tr><th>Top</th><th>Bottom</th><th class="n">Drawdown</th><th class="n">Bear (days)</th><th class="n">Next bull</th></tr>`+C.map(r=>`<tr>${r.map((x,i)=>`<td class="${i>1?"n":""}">${x}</td>`).join("")}</tr>`).join("");
+ const I=[["Weekly RSI","28 / 29 / 29-32",fmt(wr[iw]),wr[iw]<=32],["Mayer multiple","0.35 / 0.50 / 0.69",(P/d200.at(-1)).toFixed(2),P/d200.at(-1)<0.75],["Price ÷ 200WMA","— / 0.98 / 0.64",(P/w200[iw]).toFixed(2),P/w200[iw]<1],["Price ÷ 2-year MA","< 1",(P/d730.at(-1)).toFixed(2),P/d730.at(-1)<1],["Days from top","410 / 363 / 376",dTop,dTop>=363],["Price ÷ 50WMA","—",(P/w50[iw]).toFixed(2),P<w50[iw]],...(OC?(()=>{const L=OC.rows.at(-1),mv=P/L.real,c=mcost(L);return[["MVRV","0.56 / 0.69 / 0.78",mv.toFixed(2),mv<1],["Puell multiple","0.31 / 0.39 / 0.43",L.puell.toFixed(2),L.puell<0.6],["Price ÷ miner cost",["2018-12-15","2022-11-21"].map(ds=>{const r=OC.rows.find(x=>x.t>=Date.parse(ds)),cc=mcost(r),lo=DATA.find(x=>x.t>=Date.parse(ds)).l;return cc?(lo/cc).toFixed(2):"—"}).join(" / ")+" (2018 / 2022)",c?(P/c).toFixed(2):"—",c&&P<c],["Hash ribbons","capitulation (2018)",L.h30<L.h60?"capitulation":"healthy",L.h30<L.h60]]})():[])];
+ document.getElementById("ind").innerHTML=`<tr><th>Indicator</th><th>At past bottoms (2015 / 2018 / 2022)</th><th class="n">Now</th><th>In bottom zone?</th></tr>`+I.map(([a,b,c,ok])=>`<tr><td>${a}</td><td class="mut">${b}</td><td class="n">${c}</td><td><span class="tag ${ok?"ok":""}">${ok?"yes":"no"}</span></td></tr>`).join("");
+ if(skipChart&&OC){const g=document.getElementById("ocg");if(g&&!g._busy){g._busy=1;setTimeout(()=>{onchainCardLite();g._busy=0},0)}}
+ if(!skipChart){chart(d,W,w200,w50,cost/btc);eventsTable(d);zoneTable(d);fcTable(d)}signals(d,W,w200,w50);
+ document.getElementById("upd").innerHTML=(LIVE?'<span class="pos">● live</span> ':"")+"updated "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})+" · "+SRC;
+}
+const LC=LightweightCharts;let CAND=null,VOL=null,TV=null,TF="W",RANGE=-1,LOG=true,AVG=0;
+const SHOW=Object.assign({ev:true,fc:true,logc:true,oc:true},JSON.parse(localStorage.getItem("tvShow2")||'{"w200":true,"w50":true,"d200":false,"ma2y":false,"pi":false,"orders":false,"cost":true,"sigs":true,"marks":false,"obv":false}'));
+const IND=[["w200","200WMA","#ff5f55"],["w50","50WMA","#7c9cff"],["d200","200DMA","#c084fc"],["ma2y","2Y MA","#f5b941"],["pi","Pi Cycle","#22d3ee"],["cost","Cost","#f5b941"],["orders","Orders","#3ecf8e"],["sigs","Buy/Sell","#26a69a"],["marks","Tops/Bottoms","#eef2ff"],["obv","OBV","#22d3ee"],["ev","Events","#f5b941"],["fc","Forecast","#f5b941"],["logc","Log curves","#ff8a82"],["oc","On-chain","#c084fc"]];
+const TOPS=[["2013-11-30",1163,"TOP"],["2017-12-17",19666,"TOP"],["2021-11-10",69000,"TOP"],["2025-10-06",126272,"TOP"]],BOTS=[["2011-11-18",2.22,"LOW"],["2015-01-14",152,"LOW"],["2018-12-15",3122,"LOW"],["2022-11-21",15479,"LOW"],["2026-12-05",40782,"LOW?"]],HALV=["2012-11-28","2016-07-09","2020-05-11","2024-04-20","2028-04-15"];
+const EVENTS=[["2013-04-10","Mt.Gox flash crash","Mt.Gox buckled under load, −69% intraday","neg"],["2013-12-05","China bans banks from BTC","PBoC barred banks from handling BTC; first big break after the 2013 top","neg"],["2014-02-25","Mt.Gox collapse","Largest exchange halted withdrawals and shut; ~850K BTC lost","neg"],["2015-01-05","Bitstamp hack","~19K BTC stolen; last leg into the 2015 bottom","neg"],["2016-08-02","Bitfinex hack","~120K BTC stolen, −23% intraday","neg"],["2017-09-04","China ICO ban","ICOs banned, exchanges closed soon after","neg"],["2017-12-17","CME futures + 2017 top","CME BTC futures launched; cycle top the same day","neg"],["2018-01-16","S. Korea regulation fear","−16% day, first big leg of the bear market","neg"],["2018-11-14","BCH hash war","6K support broke, −43% in 30 days (into the 2018 low)","neg"],["2020-03-12","COVID Black Thursday","−39% in one day; +42% 30 days later","neg"],["2021-05-12","Tesla stops BTC payments","Musk tweet, −13%","neg"],["2021-05-19","China mining crackdown","−30% intraday, mass liquidations","neg"],["2021-09-07","El Salvador legal tender day","−19% intraday on the news day","neg"],["2022-05-09","Terra/LUNA collapse","UST lost its peg; bear market accelerated","neg"],["2022-06-13","Celsius freezes withdrawals","3AC/Celsius crisis, −16%; weekly RSI 26","neg"],["2022-11-08","FTX collapse","FTX headed into bankruptcy; cycle low 15.5K 13 days later","neg"],["2023-03-10","SVB / USDC depeg","Banking crisis; +40% 30 days later","pos"],["2024-01-10","Spot ETF approval","SEC approved spot BTC ETFs","pos"],["2024-08-05","Yen carry-trade unwind","Global risk-off, −15% intraday","neg"],["2024-11-05","US election","Trump won; +40% in 30 days","pos"],["2025-02-21","Bybit hack","~$1.5B of ETH stolen","neg"],["2025-04-07","Tariff crash","Global sell-off after tariff announcement; +23% in 30 days","neg"],["2025-10-10","Tariff liquidation cascade","Record leveraged liquidations; 4 days after the cycle top","neg"],["2026-12-04","AI breaks crypto? fear","Fears that AI had cracked elliptic-curve cryptography (Bitcoin's ECDSA signatures) and wider cybersecurity; −21% intraday, cycle low $40.8K on Dec 5","neg"]];
+const MYEV=()=>JSON.parse(localStorage.getItem("myEvents")||"[]");
+function allEvents(d){const ix=new Map(d.map((x,i)=>[new Date(x.t).toISOString().slice(0,10),i])),out=[];
+ EVENTS.forEach(([ds,n,desc,k])=>out.push({ds,n,desc,k,src:"cur"}));MYEV().forEach(([ds,n],j)=>out.push({ds,n,desc:"Your note",k:"my",src:"my",j}));
+ const named=out.map(e=>Date.parse(e.ds));let lastAuto=0;
+ for(let i=1;i<d.length;i++){if(d[i].t<Date.parse("2025-01-01"))continue;const r=d[i].c/d[i-1].c-1,lo=d[i].l/d[i-1].c-1;if(r<=-0.08||lo<=-0.12){if(named.some(t=>Math.abs(t-d[i].t)<=3*864e5))continue;
+  if(d[i].t-lastAuto<=3*864e5&&out.at(-1).src==="auto"){const prev=out.at(-1);if(lo<prev.lo){out.pop()}else continue}
+  out.push({ds:new Date(d[i].t).toISOString().slice(0,10),n:"⚠ "+pct(r)+" day",desc:"Auto-detected: close "+pct(r)+", intraday "+pct(lo),k:"auto",src:"auto",lo});lastAuto=d[i].t}}
+ return out.map(e=>{const i=ix.get(e.ds);if(i==null)return{...e};const c0=d[i-1]?d[i-1].c:d[i].o,at=k=>d[i+k]?d[i+k].c/d[i].c-1:null;return{...e,day:d[i].c/c0-1,lo:d[i].l/c0-1,f7:at(7),f30:at(30),px:d[i].c}}).sort((a,b)=>a.ds<b.ds?1:-1)}
+function eventsTable(d){const E=allEvents(d),cl=v=>v==null?"":v>=0?"pos":"neg",f=v=>v==null?"—":pct(v);
+ document.getElementById("evtab").innerHTML=`<tr><th>Date</th><th>Event</th><th class="n">Price</th><th class="n">Day</th><th class="n">Intraday low</th><th class="n">+7d</th><th class="n">+30d</th><th></th></tr>`+E.map(e=>`<tr data-ds="${e.ds}" style="cursor:pointer"><td class="mut">${e.ds}</td><td><b style="font-weight:600">${e.n}</b><div class="mut" style="font-size:12px">${e.desc}</div></td><td class="n">${e.px?usd(e.px):"—"}</td><td class="n ${cl(e.day)}">${f(e.day)}</td><td class="n ${cl(e.lo)}">${f(e.lo)}</td><td class="n ${cl(e.f7)}">${f(e.f7)}</td><td class="n ${cl(e.f30)}">${f(e.f30)}</td><td>${e.src==="my"?`<button data-del="${e.j}" class="tag" style="background:none;cursor:pointer;color:var(--m)">delete</button>`:""}</td></tr>`).join("");
+ document.querySelectorAll("#evtab tr[data-ds]").forEach(tr=>tr.onclick=ev=>{if(ev.target.dataset.del!=null){const m=MYEV();m.splice(+ev.target.dataset.del,1);localStorage.setItem("myEvents",JSON.stringify(m));eventsTable(DATA);buildChart(DATA,AVG);return}zoomTo(tr.dataset.ds)})}
+function zoomTo(ds){showTab("mine");document.querySelectorAll("#tab button").forEach(x=>x.classList.toggle("on",x.dataset.v==="mine"));if(TF!=="D"){TF="D";document.querySelectorAll("#tf button").forEach(x=>x.classList.toggle("on",x.dataset.tf==="D"));if(TV){TV.remove();TV=null}buildChart(DATA,AVG)}
+ const t0=Date.parse(ds);TV.timeScale().setVisibleRange({from:S(t0-45*864e5),to:S(t0+45*864e5)});document.getElementById("tv").scrollIntoView({behavior:"smooth",block:"center"})}
+function zoneTable(d){const top=Date.parse(PLAN.top.d),ti=d.findIndex(x=>x.t>=top),seg=d.slice(ti),dc=d.map(x=>x.c),m2=sma(dc,730),W=agg(d,"W"),w2=sma(W.map(x=>x.c),200);
+ let bi=0;seg.forEach((x,i)=>{if(x.l<seg[bi].l)bi=i});const B=seg[bi],low=B.l,day=864e5,now=d.at(-1).t,fmtD=t=>new Date(t).toISOString().slice(0,10),avg=a=>Math.round(a.reduce((s,x)=>s+x,0)/a.length);
+ const cnt=(f)=>{let n=0,first=null;seg.forEach((x,i)=>{if(f(x,ti+i)){n++;if(first==null)first=x.t}});return{n,first}};
+ const z=[
+  {n:"Below the 2-year MA",lvl:"$"+fmt(m2.at(-1)),now:cnt((x,i)=>m2[i]&&x.c<m2[i]),inNow:dc.at(-1)<m2.at(-1),tot:[379,260,533],span:[465,523,532],after:[391,494,335]},
+  {n:"Within +50% of the low",lvl:"< $"+fmt(low*1.5),now:cnt(x=>x.c<=low*1.5),inNow:dc.at(-1)<=low*1.5,tot:[54,133,238],span:[251,133,273],after:[250,107,111]},
+  {n:"60%+ below the top",lvl:"< $"+fmt(PLAN.top.p*0.4),now:cnt(x=>x.c<=PLAN.top.p*0.4),inNow:dc.at(-1)<=PLAN.top.p*0.4,tot:[657,474,379],span:[788,813,490],after:[498,500,328]},
+  {n:"Below the 200WMA (weekly)",lvl:"$"+fmt(w2.at(-1)),now:(()=>{const ws=W.filter(x=>x.t>=top);let n=0,first=null;ws.forEach(x=>{const i=W.indexOf(x);if(w2[i]&&x.c<w2[i]){n++;if(first==null)first=x.t}});return{n:n*7,first}})(),inNow:dc.at(-1)<w2.at(-1),tot:[null,null,322],span:[null,null,483],after:[null,null,328]}];
+ const hist=a=>a.map(x=>x==null?"—":x).join(" / ");
+ document.getElementById("zone").innerHTML=`<tr><th>Zone</th><th class="n">Level</th><th class="n">Total days<br><span class="mut">2014 / 2018 / 2022</span></th><th class="n">After bottom<br><span class="mut">2014 / 2018 / 2022</span></th><th class="n">Now</th><th class="n">Estimated exit</th></tr>`+z.map(r=>{const a=r.after.filter(x=>x!=null),lo=Math.min(...a),hi=Math.max(...a),av=avg(a),since=r.now.first?Math.round((now-r.now.first)/day):0;
+  return`<tr><td>${r.n} <span class="tag ${r.inNow?"on":""}">${r.inNow?"inside":"outside"}</span></td><td class="n">${r.lvl}</td><td class="n">${hist(r.tot)}<div class="mut">avg ${avg(r.tot.filter(x=>x!=null))}</div></td><td class="n">${hist(r.after)}<div class="mut">avg ${av}</div></td><td class="n">${r.now.n} days${r.now.first?`<div class="mut">since ${fmtD(r.now.first)}</div>`:""}</td><td class="n">${fmtD(B.t+lo*day)} … ${fmtD(B.t+hi*day)}<div class="mut">avg ${fmtD(B.t+av*day)}${a.length<2?" (n=1)":""}</div></td></tr>`}).join("")+
+  `<tr><td colspan="6" class="mut">This cycle's low so far: ${fmtD(B.t)} · $${fmt(low)} · ${Math.round((now-B.t)/day)} days ago</td></tr>`}
+const ANALOG=[["2015-01-14","2015 path","#8a97b5"],["2018-12-15","2019 path","#aab4cc"],["2022-11-21","2023 path","#c9d1e6"]],CYC=[[152,19666],[3122,69000],[15479,126272]];
+const FX=(()=>{const L=CYC.map(([b,t])=>Math.log(t/b)),r=L.slice(1).map((x,i)=>x/L[i]),dec=r.reduce((a,b)=>a+b,0)/r.length,last=L.at(-1),m=k=>Math.exp(last*k);return{L,r,dec,last,ana:m(dec),iyi:m(0.80),kotu:m(0.50)}})();
+const SCEN=[["iyi","Bull (reaches the log top curve)",0,"#3ecf8e"],["ana","Base (midpoint of log curve and cycle formula)",FX.ana,"#f5b941"],["kotu","Bear (31.5K retest, top halfway between the 126K floor and the cycle formula)",FX.ana,"#ff5f55"]];
+function forecast(d){const day=864e5,top=Date.parse(PLAN.top.d);let bi=d.findIndex(x=>x.t>=top),B=d[bi];for(let i=bi;i<d.length;i++)if(d[i].l<B.l)B=d[i];
+ const H=1150,paths=ANALOG.map(([ds])=>{const i0=d.findIndex(x=>x.t>=Date.parse(ds)),lo=d[i0].l,r=[];for(let k=0;k<=H;k++)r.push(d[i0+k]?d[i0+k].c/lo:null);const pk=Math.max(...r.filter(Boolean));return{r,pk}});
+ const damp=(p,M,k)=>{const v=p.r[k];return v==null?null:Math.pow(v,Math.log(M)/Math.log(p.pk))},med=a=>{const x=a.filter(v=>v!=null).sort((p,q)=>p-q);return x.length?x[x.length>>1]:null};
+ const out={B,an:{},sc:{}};
+ ANALOG.forEach(([ds],j)=>{out.an[j]=paths[j].r.map((v,k)=>({t:B.t+k*day,v:damp(paths[j],FX.ana,k)==null?null:B.l*damp(paths[j],FX.ana,k)}))});
+ SCEN.forEach(([id,,M0])=>{let M=M0;{const LM=logModels(),logTop=LM.top(Date.parse("2029-11-05")),fTop=FX.ana*B.l;if(id==="iyi")M=logTop/B.l/0.97;if(id==="ana")M=Math.sqrt(logTop*fTop)/B.l/0.97}if(id!=="kotu"){out.sc[id]=Array.from({length:H+1},(_,k)=>({t:B.t+k*day,v:(m=>m==null?null:B.l*m)(med(paths.map(p=>damp(p,M,k))))}));return}
+  const L2=31500,K=100,a=[],ATH=PLAN.top.p,M2=((ATH+FX.ana*B.l)/2)/L2/0.97;for(let k=0;k<=H;k++){if(k<=K){a.push({t:B.t+k*day,v:B.l*Math.pow(L2/B.l,k/K)})}else{const m=med(paths.map(p=>damp(p,M2,k-K)));a.push({t:B.t+k*day,v:m==null?null:L2*m})}}out.sc[id]=a});
+ return out}
+const GEN=Date.parse("2009-01-03"),LT=[["2011-06-08",31.9],...TOPS.map(([d,p])=>[d,p])],LB=BOTS.map(([d,p])=>[d,p]);
+const lx=t=>Math.log10((t-GEN)/864e5);
+function polyfit(pts,deg){const n=deg+1,A=Array.from({length:n},()=>Array(n+1).fill(0));pts.forEach(([x,y])=>{for(let i=0;i<n;i++){for(let j=0;j<n;j++)A[i][j]+=x**(i+j);A[i][n]+=y*x**i}});
+ for(let i=0;i<n;i++){let m=i;for(let k=i+1;k<n;k++)if(Math.abs(A[k][i])>Math.abs(A[m][i]))m=k;[A[i],A[m]]=[A[m],A[i]];for(let k=0;k<n;k++)if(k!==i){const f=A[k][i]/A[i][i];for(let j=i;j<=n;j++)A[k][j]-=f*A[i][j]}}return A.map((r,i)=>r[n]/r[i])}
+const pv=(c,x)=>c.reduce((s,v,i)=>s+v*x**i,0);
+function logModels(){const P=a=>a.map(([d,p])=>[lx(Date.parse(d)),Math.log10(p)]),T=P(LT),Bt=P(LB.filter(([,p])=>p>=2));
+ const qT=polyfit(T,2),qB=polyfit(Bt,2),lT=polyfit(T,1),qT4=polyfit(T.slice(0,-1),2),lT4=polyfit(T.slice(0,-1),1),last=T.at(-1);
+ const ovQ=10**(pv(qT4,last[0])-last[1]),ovL=10**(pv(lT4,last[0])-last[1]);return{top:t=>10**pv(qT,lx(t)),bot:t=>10**pv(qB,lx(t)),lin:t=>10**pv(lT,lx(t)),ovQ,ovL}}
+function curveSeries(fn,bars,tf,from,to){const out=[];for(const b of bars){const tt=b.end??b.t;if(tt<from)continue;out.push({time:Math.floor(b.t/1000),value:fn(tt)})}
+ let t0=bars.at(-1).t;const step=t=>{const d=new Date(t);return tf==="D"?t+864e5:tf==="W"?t+7*864e5:Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1)};for(let x=step(t0);x<=to;x=step(x))out.push({time:Math.floor(x/1000),value:fn(x)});return out}
+function fcSeries(arr,bars,tf){const now=bars.at(-1).t,m=new Map();for(const x of arr){if(x.v==null)continue;let k;if(x.t<=now){const b=bars.findLast(b=>b.t<=x.t);if(!b)continue;k=b.t}else{const dt=new Date(x.t);k=tf==="D"?x.t:tf==="W"?x.t-((dt.getUTCDay()+6)%7)*864e5:Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth(),1)}m.set(k,x.v)}
+ return[...m.entries()].sort((a,b)=>a[0]-b[0]).map(([k,v])=>({time:Math.floor(k/1000),value:v}))}
+function fcTable(d){const F=forecast(d),fd=t=>new Date(t).toISOString().slice(0,10),row=(n,col,a)=>{const v=a.filter(x=>x.v!=null);let pk=v[0];v.forEach(x=>{if(x.v>pk.v)pk=x});const at=ds=>{const x=v.find(x=>x.t>=Date.parse(ds));return x?usd(x.v):"—"};
+  return`<tr><td><span style="color:${col}">●</span> ${n}</td><td class="n">${at("2027-06-30")}</td><td class="n">${at("2027-12-31")}</td><td class="n">${at("2028-12-31")}</td><td class="n"><b>${usd(pk.v)}</b></td><td class="n">${fd(pk.t)}</td></tr>`};
+ document.getElementById("fct").innerHTML=`<tr><th>Scenario</th><th class="n">Jun 2027</th><th class="n">Dec 2027</th><th class="n">Dec 2028</th><th class="n">Top</th><th class="n">Top date</th></tr>`+SCEN.map(([id,n,,col])=>row(n,col,F.sc[id])).join("")+ANALOG.map(([,n,col],j)=>row(n+` (scaled ×${FX.ana.toFixed(1)})`,col,F.an[j])).join("")+`<tr><td colspan="6" class="mut"><b>Formula:</b> bottom-to-top multiples ×${CYC.map(([b,t])=>(t/b).toFixed(1)).join(" → ×")}. Each cycle's log return was ${FX.r.map(x=>Math.round(x*100)+"%").join(" / ")} of the previous one (avg ${Math.round(FX.dec*100)}%). Next = e^(ln ${(Math.exp(FX.last)).toFixed(1)} × ${FX.dec.toFixed(2)}) = <b>×${FX.ana.toFixed(2)}</b>. Bull: the 2029 top reaches the log-log top curve (2013-2025 tops sat within ×0.87–1.11 of it) · Base: geometric midpoint of the two independent models (log curve and cycle formula) — neither has a better track record, so neither is preferred. Bear: falls to −75% (31.5K) first; a deeper low means weaker demand, so the top lands halfway between the thesis floor (prior ATH $126K) and the cycle-formula top, ~2-3 months later. Every in-thesis scenario ends above 126K; a path ending below it = thesis invalid. Cross-check: top-to-top multiples (×16.9 → ×3.5 → ×1.83) give ~167K with the same method.</td></tr><tr><td colspan="6">${(()=>{const LM=logModels(),pk=Date.parse("2029-11-05"),q=LM.top(pk),b0=LM.bot(Date.parse("2026-12-05"));return`<b>Log-log curve</b> <span class="mut">(log price vs log time, curve through 5 tops):</span> 2029 top curve <b>${usd(q)}</b> · past tops sat ×0.87–1.11 from the curve → band ${usd(q*0.87)}–${usd(q*1.11)}. The curve implies ×${(q/b0).toFixed(1)} from the bottom curve; the actual low started ${Math.round((1-40833/b0)*100)}% below it. Caveat: fitted without 2025, the curve overshot 2025 by ${LM.ovQ.toFixed(2)}× — it can miss when extrapolated. The cycle formula alone gives ~${Math.round(FX.ana*40833/q*100)}% of the curve (returns shrinking faster); base sits between the two.`})()}</td></tr><tr><td colspan="6"><b style="color:#ff8a82">Thesis invalidation</b> <span class="mut">(4-year cycle breaks, ×${FX.kotu.toFixed(1)} path, ~5%):</span> weekly close below 31K (−75% from top, deeper than 2022) · 200WMA not reclaimed by end of 2027 · 126K not exceeded in 2029 (first cycle ever without a new ATH).</td></tr><tr><td colspan="6" class="mut">Start: this cycle's low ${fd(F.B.t)} · $${fmt(F.B.l)}. If the low changes, all paths are recalculated.</td></tr>`}
+let OC=null;
+const OCX=JSON.parse(localStorage.getItem("ocAssume")||'{"jth":20,"kwh":0.05}');
+function deriveOC(rows){rows.forEach(r=>{r.real=r.mvrv?r.px/r.mvrv:null;r.issBtc=r.px?r.iss/r.px:null});
+ const avg=(i,n,k)=>{if(i<n-1)return null;let s=0;for(let j=i-n+1;j<=i;j++)s+=rows[j][k];return s/n};
+ rows.forEach((r,i)=>{r.h30=avg(i,30,"hr");r.h60=avg(i,60,"hr");const a=avg(i,365,"iss");r.puell=a?r.iss/a:null;r.issBtc14=avg(i,14,"issBtc")});return rows}
+async function loadOnchain(){const day=new Date().toISOString().slice(0,10);let base=null;
+ try{const c=JSON.parse(localStorage.getItem("ocCache")||"null");if(c&&c.day===day)base=c.rows}catch(e){}
+ if(!base){const j=await J("https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=AdrBalCnt,AdrActCnt,CapMVRVCur,HashRate,IssTotUSD,SplyCur,PriceUSD&frequency=1d&start_time=2014-01-01&page_size=10000");
+  base=j.data.map(r=>({t:Date.parse(r.time.slice(0,10)),bal:+r.AdrBalCnt,act:+r.AdrActCnt,mvrv:+r.CapMVRVCur,hr:+r.HashRate,iss:+r.IssTotUSD,px:+r.PriceUSD,sply:+r.SplyCur}));
+  try{localStorage.setItem("ocCache",JSON.stringify({day,rows:base}))}catch(e){}}
+ OC={rows:deriveOC(base.map(r=>({...r}))),diff:null};
+ J("https://mempool.space/api/v1/difficulty-adjustment").then(dj=>{OC.diff=dj;onchainCard(false)}).catch(()=>{});return OC}
+const EFF=[["2016-01-01",100],["2018-06-01",95],["2020-06-01",45],["2022-06-01",35],["2024-06-01",25]];
+function effAt(t){const pts=[...EFF.map(([d,v])=>[Date.parse(d),v]),[Date.parse("2026-12-01"),OCX.jth]];if(t<=pts[0][0])return pts[0][1];for(let i=1;i<pts.length;i++)if(t<=pts[i][0]){const[a,va]=pts[i-1],[b,vb]=pts[i],f=(t-a)/(b-a);return Math.exp(Math.log(va)+f*(Math.log(vb)-Math.log(va)))}return OCX.jth}
+function mcost(r){if(!r.hr||!r.issBtc14||r.t<Date.parse("2015-06-01"))return null;/* HashRate is TH/s; TH/s × J/TH = W */const kwhDay=r.hr*effAt(r.t)*24/1000;return kwhDay*OCX.kwh/r.issBtc14}
+function onchainCard(withChart=true){if(!OC)return;const R_=OC.rows,L=R_.at(-1),yr=R_[R_.length-366],B=[["2015-01-14"],["2018-12-15"],["2022-11-21"]].map(([d])=>R_.find(r=>r.t>=Date.parse(d)));
+ const cost=mcost(L),px=DATA?DATA.at(-1).c:L.px,capit=L.h30<L.h60,mv=px/L.real,pu=L.puell;
+ const tile=(k,v,s,badge,cls)=>`<div class="oc"><span class="badge ${cls}">${badge}</span><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+ const at=(r,k,f)=>r&&r[k]!=null?f(r[k]):"—";
+ document.getElementById("ocg").innerHTML=[
+  tile("MVRV (live)",mv.toFixed(2),`Market ÷ realized cap. Below 1 = average holder under water.<br>Bottoms: ${B.map(r=>at(r,"mvrv",v=>v.toFixed(2))).join(" / ")}`,mv<1?"UNDERVALUED":mv>3?"OVERHEATED":"NEUTRAL",mv<1?"g":mv>3?"r":"y"),
+  tile("Realized price",usd(L.real),`Average on-chain cost basis of all coins. Price is ${pct(px/L.real-1)} vs it.<br>2022 bottom: ${at(B[2],"real",usd)}`,px<L.real?"BELOW":"ABOVE",px<L.real?"g":"y"),
+  tile("Miner production cost",cost?usd(cost):"—",`Electricity only, ${OCX.jth} J/TH, $${OCX.kwh}/kWh. Price is ${cost?pct(px/cost-1):"—"} vs cost.<br>Below cost = miners forced to sell / shut down.`,cost&&px<cost?"BELOW COST":"ABOVE COST",cost&&px<cost?"g":"y"),
+  tile("Hash ribbons",capit?"Capitulation":"Healthy",`30d vs 60d hashrate avg. ${capit?"Miners are switching off; the buy signal comes when 30d crosses back above 60d.":"No miner stress."}<br>Hashrate ${(L.hr/1e9).toFixed(2)} ZH/s`,capit?"STRESS":"OK",capit?"g":"y"),
+  tile("Puell multiple",pu?pu.toFixed(2):"—",`Miner issuance USD ÷ 365d avg. Bottoms: ${B.map(r=>at(r,"puell",v=>v.toFixed(2))).join(" / ")}. Tops ≥3.`,pu<0.6?"LOW":pu>3?"HIGH":"MID",pu<0.6?"g":pu>3?"r":"y"),
+  tile("Addresses with balance",(L.bal/1e6).toFixed(2)+"M",`${pct(L.bal/yr.bal-1)} YoY · active addresses ${(L.act/1e3).toFixed(0)}K/day<br>Supply ${(L.sply/1e6).toFixed(3)}M / 21M BTC`,"ADOPTION","y"),
+  tile("Next difficulty adj.",OC.diff?((OC.diff.difficultyChange>=0?"+":"")+OC.diff.difficultyChange.toFixed(1)+"%"):"—",OC.diff?`In ${OC.diff.remainingBlocks} blocks (~${new Date(OC.diff.estimatedRetargetDate).toISOString().slice(0,10)}). Negative = hashrate leaving.`:"mempool.space unavailable",OC.diff&&OC.diff.difficultyChange<0?"DOWN":"UP",OC.diff&&OC.diff.difficultyChange<0?"g":"y")
+ ].join("");
+ document.getElementById("ocnote").innerHTML=`Chart: MVRV (left scale) with the 1.0 line, Puell multiple. Data through ${new Date(L.t).toISOString().slice(0,10)} (Coin Metrics updates daily). Realized price and miner cost are also drawn on the main chart (Indicators ▾ → On-chain).`;
+ if(!withChart)return;const el=document.getElementById("occ");if(window._occ)window._occ.remove();const c=LC.createChart(el,{autoSize:true,layout:{background:{type:"solid",color:"#0a101d"},textColor:"#aab4cc",fontSize:11},grid:{vertLines:{color:"#131b2c"},horzLines:{color:"#131b2c"}},rightPriceScale:{borderColor:"#263046"},timeScale:{borderColor:"#263046"}});window._occ=c;
+ const s1=c.addSeries(LC.LineSeries,{color:"#c084fc",lineWidth:2,title:"MVRV",priceLineVisible:false});s1.setData(R_.filter(r=>r.mvrv).map(r=>({time:Math.floor(r.t/1000),value:r.mvrv})));
+ s1.createPriceLine({price:1,color:"#3ecf8e",lineWidth:1,lineStyle:2,axisLabelVisible:true,title:"1.0"});s1.createPriceLine({price:3.5,color:"#ff5f55",lineWidth:1,lineStyle:2,axisLabelVisible:true,title:"tops"});
+ const s2=c.addSeries(LC.LineSeries,{color:"#22d3ee",lineWidth:1,title:"Puell",priceLineVisible:false},1);s2.setData(R_.filter(r=>r.puell).map(r=>({time:Math.floor(r.t/1000),value:r.puell})));c.panes()[1].setHeight(80);
+ c.timeScale().setVisibleRange({from:Math.floor(Date.parse("2014-01-01")/1000),to:Math.floor(Date.now()/1000)})}
+function onchainCardLite(){onchainCard(false)}
+function agg(d,tf){if(tf==="D")return d.map(x=>({...x}));const out=[];let cur=null;for(const x of d){const dt=new Date(x.t);let k;if(tf==="W")k=x.t-((dt.getUTCDay()+6)%7)*864e5;else k=Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth(),1);
+ if(!cur||cur.t!==k){cur={t:k,o:x.o,h:x.h,l:x.l,c:x.c,v:x.v,end:x.t};out.push(cur)}else{cur.h=Math.max(cur.h,x.h);cur.l=Math.min(cur.l,x.l);cur.c=x.c;cur.v+=x.v;cur.end=x.t}}return out}
+function stepMap(src,bars,key="end"){const out=[];let j=0,last=null;for(const b of bars){const tt=b[key]??b.t;while(j<src.length&&src[j].t<=tt){if(src[j].v!=null)last=src[j].v;j++}out.push(last)}return out}
+const S=t=>Math.floor(t/1000);
+function buildChart(d,avg){
+ const el=document.getElementById("tv");let keep=null;if(TV){try{keep=TV.timeScale().getVisibleLogicalRange()}catch(e){}TV.remove()}
+ const bars=agg(d,TF),Wk=agg(d,"W"),wc=Wk.map(x=>x.c),w200=sma(wc,200),w50=sma(wc,50),dc=d.map(x=>x.c),d200=sma(dc,200),d730=sma(dc,730),d111=sma(dc,111),d350=sma(dc,350);
+ const wkS=(arr)=>Wk.map((x,i)=>({t:x.t,v:arr[i]})),dyS=(arr,mul=1)=>d.map((x,i)=>({t:x.t,v:arr[i]==null?null:arr[i]*mul}));
+ const ser=(src)=>{const v=stepMap(src,TF==="D"?bars.map(b=>({t:b.t,end:b.t})):bars);return bars.map((b,i)=>v[i]==null?{time:S(b.t)}:{time:S(b.t),value:v[i]})};
+ TV=LC.createChart(el,{autoSize:true,layout:{background:{type:"solid",color:"#0d1220"},textColor:"#aab4cc",fontSize:11,panes:{separatorColor:"#263046",separatorHoverColor:"#ff5f5544"}},
+  grid:{vertLines:{color:"#151c2c"},horzLines:{color:"#151c2c"}},rightPriceScale:{borderColor:"#263046",mode:LOG?1:0},timeScale:{borderColor:"#263046",rightOffset:6},crosshair:{mode:0,vertLine:{color:"#8a97b5",labelBackgroundColor:"#263046"},horzLine:{color:"#8a97b5",labelBackgroundColor:"#263046"}},localization:{priceFormatter:p=>p>=1000?"$"+Math.round(p).toLocaleString("en-US"):p>=1?p.toFixed(2):p.toFixed(4)}});
+ const c=TV.addSeries(LC.CandlestickSeries,{upColor:"#26a69a",downColor:"#ef5350",borderVisible:false,wickUpColor:"#26a69a",wickDownColor:"#ef5350"});
+ c.setData(bars.map(b=>({time:S(b.t),open:b.o,high:b.h,low:b.l,close:b.c})));CAND=c;
+ if(SHOW.oc&&OC){const toBar=fn=>{const m=new Map();OC.rows.forEach(r=>{const v=fn(r);if(v==null)return;const b=bars.findLast(b=>b.t<=r.t);if(b)m.set(b.t,v)});return[...m.entries()].map(([k,v])=>({time:Math.floor(k/1000),value:v}))};
+  const a=TV.addSeries(LC.LineSeries,{color:"#c084fc",lineWidth:2,priceLineVisible:false,lastValueVisible:true,title:"Realized",crosshairMarkerVisible:false});a.setData(toBar(r=>r.real));
+  const b2=TV.addSeries(LC.LineSeries,{color:"#ff9f43",lineWidth:1,lineStyle:2,priceLineVisible:false,lastValueVisible:true,title:"Miner cost",crosshairMarkerVisible:false});b2.setData(toBar(mcost))}
+ if(SHOW.logc){const LM=logModels(),f0=Date.parse("2011-06-01"),t1=Date.parse("2030-06-01");[[LM.top,"Log top curve","#ff8a82"],[LM.bot,"Log bottom curve","#26a69a"]].forEach(([fn,n,col])=>{const s=TV.addSeries(LC.LineSeries,{color:col,lineWidth:1,lineStyle:0,priceLineVisible:false,lastValueVisible:true,title:n.split(" ").slice(0,2).join(" "),crosshairMarkerVisible:false});s.setData(curveSeries(fn,bars,TF,f0,t1))})}
+ if(SHOW.fc){const F=forecast(d);ANALOG.forEach(([,n,col],j)=>{const s=TV.addSeries(LC.LineSeries,{color:col+"88",lineWidth:1,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});s.setData(fcSeries(F.an[j],bars,TF))});
+  SCEN.forEach(([id,n,,col])=>{const s=TV.addSeries(LC.LineSeries,{color:col,lineWidth:id==="ana"?3:2,lineStyle:id==="ana"?0:1,priceLineVisible:false,lastValueVisible:true,title:n.split(" ")[0],crosshairMarkerVisible:false});const dat=fcSeries(F.sc[id],bars,TF);s.setData(dat);
+   if(id!=="ana"){const pk=dat.reduce((a,b)=>b.value>a.value?b:a,dat[0]);LC.createSeriesMarkers(s,[{time:pk.time,position:"aboveBar",color:col,shape:"arrowDown",text:(id==="iyi"?"Bull top ":"Bear top ")+usd(pk.value)}])}
+   if(id==="ana"){const tAt=ds=>{const tt=Math.floor(Date.parse(ds)/1000),x=dat.find(p=>p.time>=tt);return x&&x.time};const pk=dat.reduce((a,b)=>b.value>a.value?b:a,dat[0]);
+    LC.createSeriesMarkers(s,[{time:tAt("2027-05-10"),position:"aboveBar",color:"#f5b941",shape:"circle",text:"Leaves bottom zone ~May 2027"},{time:tAt("2027-10-29"),position:"belowBar",color:"#f5b941",shape:"circle",text:"Reclaims 200WMA ~Oct 2027"},{time:tAt("2028-04-15"),position:"belowBar",color:"#f5b941",shape:"circle",text:"Halving ~Apr 2028"},{time:pk.time,position:"aboveBar",color:"#f5b941",shape:"arrowDown",text:"Base top "+usd(pk.value)}].filter(m=>m.time).sort((a,b)=>a.time-b.time))}})}
+ const L=(id,data,color,w=2,style=0,title="")=>{const s=TV.addSeries(LC.LineSeries,{color,lineWidth:w,lineStyle:style,priceLineVisible:false,lastValueVisible:SHOW[id],crosshairMarkerVisible:false,visible:!!SHOW[id],title});s.setData(data);s._id=id;s._m=new Map(data.filter(x=>x.value!=null).map(x=>[x.time,x.value]));return s};
+ const lines={w200:L("w200",ser(wkS(w200)),"#ff5f55",2,0,"200WMA"),w50:L("w50",ser(wkS(w50)),"#7c9cff",2,0,"50WMA"),d200:L("d200",ser(dyS(d200)),"#c084fc",1,0,"200DMA"),ma2y:L("ma2y",ser(dyS(d730)),"#f5b941",1,0,"2Y MA"),ma2y5:L("ma2y",ser(dyS(d730,5)),"#f5b941",1,2,"2Y×5"),pi1:L("pi",ser(dyS(d111)),"#22d3ee",1,0,"111DMA"),pi2:L("pi",ser(dyS(d350,2)),"#22d3ee",1,2,"350DMA×2")};
+ const vol=TV.addSeries(LC.HistogramSeries,{priceFormat:{type:"volume"},priceScaleId:"vol",priceLineVisible:false,lastValueVisible:false},0);vol.priceScale().applyOptions({scaleMargins:{top:0.84,bottom:0}});
+ VOL=vol;vol.setData(bars.map(b=>({time:S(b.t),value:b.v,color:b.c>=b.o?"#26a69a66":"#ef535066"})));
+ const cl=bars.map(b=>b.c),rs=rsi(cl);
+ const r=TV.addSeries(LC.LineSeries,{color:"#c084fc",lineWidth:2,priceLineVisible:false,title:"RSI 14"},1);r.setData(bars.map((b,i)=>rs[i]==null?{time:S(b.t)}:{time:S(b.t),value:rs[i]}));
+ [[70,"#ef5350"],[50,"#8a97b5"],[30,"#26a69a"]].forEach(([v,col])=>r.createPriceLine({price:v,color:col,lineWidth:1,lineStyle:2,axisLabelVisible:false}));
+ let ob=0;const obv=bars.map((b,i)=>{if(i)ob+=Math.sign(b.c-bars[i-1].c)*b.v;return{time:S(b.t),value:ob}});if(SHOW.obv){const o=TV.addSeries(LC.LineSeries,{color:"#22d3ee",lineWidth:2,priceLineVisible:false,title:"OBV",priceFormat:{type:"volume"}},2);o.setData(obv)}
+ const ps=TV.panes();ps[1].setHeight(120);if(ps[2])ps[2].setHeight(100);
+  if(!PUBLIC&&SHOW.orders)ORD.forEach(([p,a],i)=>c.createPriceLine({price:p,color:filled[i]?"#3ecf8e55":"#3ecf8e",lineWidth:1,lineStyle:2,axisLabelVisible:true,title:(filled[i]?"✓ ":"")+"order"}));
+ if(!PUBLIC&&SHOW.cost)c.createPriceLine({price:avg,color:"#f5b941",lineWidth:1,lineStyle:1,axisLabelVisible:true,title:"cost"});
+ const at=ds=>{const tt=Date.parse(ds);let k=bars.findIndex(b=>(b.end??b.t)>=tt);return k<0?null:S(bars[k].t)};
+ {const mk=[...(SHOW.sigs?[...groupSigs(computeSignals(d)).map(g=>({g,p:false})),...groupSigs(pendingSigs(d)).map(g=>({g,p:true}))].map(({g,p})=>{const st=TSTY[g.tier];return{time:at(new Date(p?Math.min(Date.now(),d.at(-1).t):g.end).toISOString().slice(0,10)),position:g.side==="AL"?"belowBar":"aboveBar",color:p?st.col+"99":st.col,shape:p?"circle":g.side==="AL"?"arrowUp":"arrowDown",text:(p?"? ":"")+st.lab+(TF==="M"?"":" ("+g.ids.map(i=>SHORT[i]).join("+")+")")+(p?" — forming":""),size:st.size}}):[]),...(SHOW.ev?allEvents(d).map(e=>({time:at(e.ds),position:"aboveBar",color:e.k==="pos"?"#3ecf8e":e.k==="my"?"#7c9cff":e.k==="auto"?"#f5b941":"#ff8a82",shape:"circle",text:TF==="D"?e.n:"",size:1})):[]),...(!SHOW.marks?[]:[...TOPS.map(([ds,p,l])=>({time:at(ds),position:"aboveBar",color:"#ef5350",shape:"arrowDown",text:l+" $"+(p>=1000?Math.round(p/1000)+"K":p)})),...BOTS.map(([ds,p,l])=>({time:at(ds),position:"belowBar",color:"#26a69a",shape:"arrowUp",text:l+" $"+(p>=1000?(p/1000).toFixed(1)+"K":p)})),...HALV.map(ds=>({time:at(ds),position:"belowBar",color:"#f5b941",shape:"circle",text:"Halving"}))])].filter(m=>m.time).sort((a,b)=>a.time-b.time);LC.createSeriesMarkers(c,mk)}
+ if(keep)TV.timeScale().setVisibleLogicalRange(keep);else setRange();
+ const lg=document.getElementById("lg"),f=v=>v==null?"—":v>=1000?Math.round(v).toLocaleString("en-US"):v.toFixed(2);
+ const legend=p=>{const i=p&&p.time?bars.findIndex(b=>S(b.t)===p.time):bars.length-1,b=bars[i<0?bars.length-1:i];if(!b)return;const k=bars.indexOf(b),ch=k?b.c/bars[k-1].c-1:0,get=s=>s._m.get(S(b.t))??null;
+  const w2=get(lines.w200);lg.innerHTML=`<span>${new Date(b.t).toISOString().slice(0,10)}</span><span>O <b>${f(b.o)}</b> H <b>${f(b.h)}</b> L <b>${f(b.l)}</b> C <b class="${ch>=0?"pos":"neg"}">${f(b.c)} (${pct(ch)})</b></span>`+
+  `<span style="color:#ff5f55">200WMA ${f(w2)}${w2?" · "+(b.c/w2).toFixed(2)+"×":""}</span><span style="color:#7c9cff">50WMA ${f(get(lines.w50))}</span><span style="color:#c084fc">RSI ${f(rs[k])}</span>${SHOW.obv?`<span style="color:#22d3ee">OBV ${(obv[k].value/1e3).toFixed(0)}K</span>`:""}<span class="mut">Vol ${Math.round(b.v).toLocaleString("en-US")}</span>`+(SHOW.ev?EVX.filter(e=>{const tt=Date.parse(e.ds);return tt>=b.t&&tt<=(b.end??b.t)}).map(e=>`<span style="color:#f5b941">📍 ${e.ds} ${e.n}: ${e.desc}</span>`).join(""):"")};
+ const EVX=allEvents(d);TV.subscribeCrosshairMove(legend);legend(null);
+ document.getElementById("indb").innerHTML=IND.filter(([id])=>!PUBLIC||(id!=="cost"&&id!=="orders")).map(([id,n,col])=>`<button data-i="${id}" class="${SHOW[id]?"on":""}" style="${SHOW[id]?"color:"+col:""}">${n}</button>`).join("");
+ document.querySelectorAll("#indb button").forEach(bt=>bt.onclick=()=>{SHOW[bt.dataset.i]=!SHOW[bt.dataset.i];localStorage.setItem("tvShow2",JSON.stringify(SHOW));buildChart(d,avg)});
+}
+
+let SIGS=[];const SHORT={B1:"200WMA",B2:"RSI",B3:"Mayer",B4:"Confirm",B5:"Deep",S1:"Overheat",S2:"Pi",S3:"50WMA"};
+const TIER={B1:"dip",B2:"dip",B3:"dip",B5:"derin",B4:"teyit",S1:"sat",S2:"sat",S3:"sat"},TRANK={derin:3,dip:2,teyit:1,sat:0},
+ TSTY={derin:{lab:"DEEP BOTTOM",col:"#00e5ff",size:2},dip:{lab:"BOTTOM ZONE",col:"#3ecf8e",size:1},teyit:{lab:"CONFIRMED",col:"#7c9cff",size:1},sat:{lab:"SELL",col:"#ff5f55",size:1}};
+function groupSigs(S){const m=new Map();S.forEach(s=>{const k=(s.side==="AL"?"A":"S")+s.t;if(!m.has(k))m.set(k,{side:s.side,t:s.t,end:s.end,ids:[],tier:TIER[s.id]});const g=m.get(k);g.ids.push(s.id);if(TRANK[TIER[s.id]]>TRANK[g.tier])g.tier=TIER[s.id]});return[...m.values()]}
+function pendingSigs(d){const W=agg(d,"W"),cur=W.at(-1);if(Date.now()-cur.t>=7*864e5)return[];return computeSignals(d,true).filter(s=>s.t===cur.t)}
+function computeSignals(d,forming){const W=agg(d,"W"),wc=W.map(x=>x.c),w200=sma(wc,200),w50=sma(wc,50),wr=rsi(wc),dc=d.map(x=>x.c),d200=sma(dc,200),d111=sma(dc,111),d350=sma(dc,350);
+ const dIdx=t=>{let lo=0,hi=d.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(d[m].t<=t)hi=hi,lo=m;else hi=m-1}return lo};
+ const closed=forming?W.length:W.filter((w,i)=>i<W.length-1||Date.now()-w.t>=7*864e5).length;
+ const R=[];let below=0,wasAbove=false,belowRun=0;
+ for(let i=1;i<closed;i++){const c=wc[i],p=wc[i-1],a=w200[i],pa=w200[i-1],f50=w50[i],pf50=w50[i-1],r=wr[i],pr=wr[i-1],di=dIdx(W[i].end),may=d200[di]?c/d200[di]:null,pmay=d200[dIdx(W[i-1].end)]?p/d200[dIdx(W[i-1].end)]:null;
+  const add=(id,side)=>{if(side==="SAT"&&id!=="S2"){const h=HALV.map(Date.parse).filter(x=>x<=W[i].end).pop(),dd=h?(W[i].end-h)/864e5:-1;if(dd<300||dd>700)return}R.push({id,side,t:W[i].t,end:W[i].end,p:c})};
+  if(a&&pa&&c<a&&p>=pa)add("B1","AL");
+  const under=!a||c<a*1.1;if(under&&r!=null&&pr!=null&&r<30&&pr>=30)add("B2","AL");
+  if(under&&may&&pmay&&may<0.7&&pmay>=0.7)add("B3","AL");
+  if(a&&pa&&c<a*0.75&&p>=pa*0.75)add("B5","AL");
+  if(a&&c<a)belowRun++;else{if(a&&belowRun>=4&&p<pa)add("B4","AL");belowRun=0}
+  if(a&&r!=null&&c/a>=2.3&&r>=65&&!(wc[i-1]/w200[i-1]>=2.3&&pr>=65))add("S1","SAT");
+  const di1=dIdx(W[i].end),dp=dIdx(W[i-1].end);let pi=false;for(let k=dp+1;k<=di1;k++)if(d111[k]&&d350[k]&&d111[k]>d350[k]*2&&d111[k-1]<=d350[k-1]*2)pi=true;if(pi)add("S2","SAT");
+  if(a&&f50&&pf50&&c<f50&&p>=pf50&&c/a>=1.5)add("S3","SAT")}
+ // debounce: same signal within 8 weeks -> keep first
+ const last={};const out=R.filter(s=>{const ok=!last[s.id]||s.t-last[s.id]>8*7*864e5;last[s.id]=s.t;return ok});if(!forming)SIGS=out;return out}
+const SDEF={B1:["AL","Weekly close below the 200WMA","Cycle bottom zone"],B2:["AL","Weekly RSI drops below 30 (price ≤1.1× 200WMA)","Capitulation"],B3:["AL","Mayer (price ÷ 200DMA) below 0.70 (price ≤1.1× 200WMA)","Deeply oversold"],B5:["AL","Weekly close below 0.75× the 200WMA","Deep bottom (2022 low level)"],B4:["AL","Close back above the 200WMA after ≥4 weeks below","Reversal confirmed"],S1:["SAT","Price ≥2.3× 200WMA and weekly RSI ≥65 (halving +300…700 days)","Overheated"],S2:["SAT","Pi Cycle: 111DMA crosses above 2×350DMA","Classic top signal"],S3:["SAT","Close below the 50WMA while price ≥1.5× 200WMA (halving +300…700 days)","Late-cycle trend break"]};
+function signals(d){const S=computeSignals(d),PEND=new Set(pendingSigs(d).map(s=>s.id)),nextClose=(()=>{const W=agg(d,"W");return W.at(-1).t+7*864e5})(),now=Date.now(),cl=d.map(x=>x.c),fwd=s=>{const tt=s.end+365*864e5;if(tt>d.at(-1).t)return null;const k=d.findIndex(x=>x.t>=tt);return cl[k]/s.p-1};
+ const rows=Object.entries(SDEF).map(([id,[side,rule,what]])=>{const xs=S.filter(s=>s.id===id),fr=xs.map(fwd).filter(x=>x!=null).sort((a,b)=>a-b),med=fr.length?fr[fr.length>>1]:null,good=side==="AL"?fr.filter(x=>x>0).length:fr.filter(x=>x<0).length,lst=xs.at(-1),fresh=lst&&now-lst.end<56*864e5;
+  const ty=TSTY[TIER[id]];return`<tr><td><span class="tag" style="border-color:${ty.col};color:${ty.col}">${ty.lab}</span></td><td><b style="font-weight:600">${SHORT[id]}</b> · ${rule}<div class="cell-sub mut" style="font-size:12px">${what}</div></td><td class="n">${lst?new Date(lst.t).toISOString().slice(0,10)+"<br><span class='mut'>"+usd(lst.p)+"</span>":"—"}</td><td>${PEND.has(id)?'<span class="tag" style="border-color:#f5b941;color:#f5b941">FORMING</span><div class="mut" style="font-size:11px">'+new Date(nextClose).toLocaleString('en-GB',{weekday:'short',hour:'2-digit',minute:'2-digit'})+' close confirms it</div>':fresh?'<span class="tag" style="border-color:'+ty.col+';color:'+ty.col+'">NEW</span>':'<span class="mut">—</span>'}</td><td class="n">${fr.length}</td><td class="n ${med>0?"pos":"neg"}">${med==null?"—":pct(med)}</td><td class="n">${fr.length?Math.round(good/fr.length*100)+"%":"—"}</td></tr>`}).join("");
+ document.getElementById("sig").innerHTML=`<tr><th></th><th>Rule</th><th class="n">Last fired</th><th>Status</th><th class="n">n</th><th class="n">1y median</th><th class="n">Hit rate</th></tr>`+rows}
+// ---- live feed ----
+let LIVE=false,WS=null,lastKpi=0;
+let PREV=null;function tick(c){const el=document.getElementById("tick");if(!el)return;el.textContent="$"+c.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});if(PREV!=null&&c!==PREV){el.classList.remove("up","dn");el.classList.add(c>PREV?"up":"dn")}PREV=c;const L=DATA&&DATA.at(-2);if(L)document.getElementById("tickch").innerHTML=`<span class="${c>=L.c?"pos":"neg"}">${pct(c/L.c-1)}</span> today · ${LIVE?"live":"connecting"}`}
+function liveTick(x){if(!DATA)return;tick(x.c);const L=DATA.at(-1);if(L.t===x.t)Object.assign(L,x);else if(x.t>L.t)DATA.push(x);else return;
+ if(TV&&CAND){const b=agg(DATA,TF).at(-1);CAND.update({time:S(b.t),open:b.o,high:b.h,low:b.l,close:b.c});VOL&&VOL.update({time:S(b.t),value:b.v,color:b.c>=b.o?"#26a69a66":"#ef535066"})}
+ const n=Date.now();if(n-lastKpi>3000){lastKpi=n;render(DATA,true)}}
+function connect(i=0){const feeds=[["wss://data-stream.binance.vision/ws/btcusdt@kline_1d",null,m=>{const k=m.k;return k&&{t:k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v}}],
+ ["wss://ws-feed.exchange.coinbase.com",JSON.stringify({type:"subscribe",product_ids:["BTC-USD"],channels:["ticker"]}),m=>{if(m.type!=="ticker")return null;const L=DATA.at(-1),day=Date.UTC(...new Date().toISOString().slice(0,10).split("-").map((v,j)=>j==1?v-1:+v)),c=+m.price;return L.t===day?{t:day,o:L.o,h:Math.max(L.h,c),l:Math.min(L.l,c),c,v:L.v}:{t:day,o:c,h:c,l:c,c,v:0}}]];
+ const [u,sub,parse]=feeds[i%feeds.length];try{WS=new WebSocket(u)}catch(e){return setTimeout(()=>connect(i+1),5000)}
+ WS.onopen=()=>{LIVE=true;sub&&WS.send(sub)};WS.onmessage=e=>{try{const x=parse(JSON.parse(e.data));x&&liveTick(x)}catch(_){}};
+ WS.onclose=()=>{LIVE=false;setTimeout(()=>connect(i+1),3000)}}
+let TVW=false;function showTab(v){document.getElementById("mine").style.display=v==="mine"?"":"none";document.getElementById("tvw").style.display=v==="tv"?"":"none";
+ if(v==="tv"&&!TVW){TVW=true;const s=document.createElement("script");s.src="https://s3.tradingview.com/tv.js";s.onload=()=>new TradingView.widget({container_id:"tvw",autosize:true,symbol:"CRYPTO:BTCUSD",interval:"W",timezone:"Europe/Istanbul",theme:"dark",style:"1",locale:"tr",allow_symbol_change:true,withdateranges:true,hide_side_toolbar:false,details:true,studies:[{id:"MASimple@tv-basicstudies",inputs:{length:200}},{id:"MASimple@tv-basicstudies",inputs:{length:50}},"RSI@tv-basicstudies","OBV@tv-basicstudies"]});document.head.appendChild(s)}}
+function setRange(){const ts=TV.timeScale();if(RANGE===-1)ts.setVisibleRange({from:S(Date.now()-900*864e5),to:S(Date.parse("2030-03-01"))});else if(RANGE)ts.setVisibleRange({from:S(Date.now()-RANGE*864e5),to:S(Date.now()+60*864e5)});else ts.fitContent()}
+function wireOC(){const j=document.getElementById("jth"),k=document.getElementById("kwh");j.value=OCX.jth;k.value=OCX.kwh;const upd=()=>{const a=+j.value,b=+k.value;if(a>=5&&a<=120)OCX.jth=a;if(b>=0.01&&b<=0.2)OCX.kwh=b;localStorage.setItem("ocAssume",JSON.stringify(OCX));onchainCard(false);if(DATA)render(DATA)};j.onchange=upd;k.onchange=upd}
+function wireBar(){wireOC();document.getElementById("evf").onsubmit=e=>{e.preventDefault();const m=MYEV();m.push([document.getElementById("evd").value,document.getElementById("evt").value.slice(0,80)]);localStorage.setItem("myEvents",JSON.stringify(m));document.getElementById("evt").value="";eventsTable(DATA);buildChart(DATA,AVG)};
+document.querySelectorAll("#tab button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#tab button").forEach(x=>x.classList.remove("on"));b.classList.add("on");showTab(b.dataset.v)});
+ document.getElementById("indt").onclick=()=>{const e=document.getElementById("indb");e.style.display=e.style.display==="none"?"flex":"none"};const sel=(g,fn)=>document.querySelectorAll(`#${g} button`).forEach(b=>b.onclick=()=>{document.querySelectorAll(`#${g} button`).forEach(x=>x.classList.remove("on"));b.classList.add("on");fn(b)});
+ sel("tf",b=>{TF=b.dataset.tf;if(TV){TV.remove();TV=null}buildChart(DATA,AVG)});sel("rg",b=>{RANGE=+b.dataset.r;setRange()});
+ document.getElementById("logb").onclick=e=>{LOG=!LOG;e.target.classList.toggle("on",LOG);TV.priceScale("right").applyOptions({mode:LOG?1:0})}}
+function chart(d,W,w200,w50,avg){AVG=avg;buildChart(d,avg)}
+wireBar();
+let DATA,ocDrawn=false;
+function ocReady(){if(OC&&DATA&&!ocDrawn){ocDrawn=true;onchainCard();render(DATA)}}
+const ocP=loadOnchain().then(ocReady).catch(e=>{document.getElementById("ocg").innerHTML='<div class="oc"><div class="k">On-chain data unavailable</div><div class="s">'+e.message+'</div></div>'});
+{const c=pxCached();if(c){DATA=c;render(c);tick(c.at(-1).c);ocReady()}}
+load().then(d=>{const first=!DATA;DATA=d;render(d);tick(d.at(-1).c);connect();ocReady()}).catch(e=>{if(!DATA)document.getElementById("upd").textContent="data unavailable: "+e.message});
+setInterval(()=>load().then(d=>{DATA=d;render(d)}),300000);
+</script></body></html>
